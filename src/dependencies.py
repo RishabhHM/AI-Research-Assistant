@@ -11,7 +11,7 @@ def get_database(request: Request) -> Database:
     return request.app.state.database
 
 
-def get_db_session(database: Database) -> Generator[Session, None, None]:
+def get_db_session(database: Annotated[Database, Depends(get_database)]) -> Generator[Session, None, None]:
     with database.get_session() as session:
         yield session
 
