@@ -1,5 +1,4 @@
 from pydantic import BaseModel
-from src.dependencies import DatabaseDep, SessionDep, SettingsDep
 
 
 class ServiceStatus(BaseModel):

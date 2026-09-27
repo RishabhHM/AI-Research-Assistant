@@ -5,7 +5,6 @@ from contextlib import contextmanager
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 from src.config import Settings
-from src.db.base import Base
 
 logger = logging.getLogger(__name__)
 

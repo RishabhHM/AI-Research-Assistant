@@ -42,7 +42,7 @@ line-length = 130
 exclude = ["notebooks/**", ".venv/**"]
 src = ["src", "tests"]
 lint.select = [
-  "I",
+  "I", "F",
 ]
 
 [tool.mypy]
