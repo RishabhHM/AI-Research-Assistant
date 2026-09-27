@@ -46,9 +46,6 @@ class Database:
                 conn.execute(text("SELECT 1"))
                 logger.info("Database connection test successful")
 
-            Base.metadata.create_all(bind=self.engine)
-            logger.info("Tables ready: %s", ", ".join(Base.metadata.tables))
-
             logger.info("PostgreSQL database initialized successfully")
             logger.info(f"Database: {self.engine.url.database}")
             logger.info("Database connection established")

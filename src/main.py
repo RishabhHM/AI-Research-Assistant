@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from src.config import get_settings
 from src.db.database import Database
+from src.models import create_tables
 from src.routers import papers, ping
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -19,6 +20,8 @@ async def lifespan(app: FastAPI):
 
     database = Database(settings)
     database.startup()
+    assert database.engine is not None
+    create_tables(database.engine)
     app.state.database = database
 
     yield  # the app serves requests here
