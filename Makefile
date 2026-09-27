@@ -1,4 +1,4 @@
-.PHONY: help dev build start stop restart test status lint format clean
+.PHONY: help dev build start stop restart test logs status lint format clean
 
 help: ## Show this help message
 	@echo "Available commands:"
@@ -21,6 +21,9 @@ restart: ## Restart/start all services
 
 test: ## Run tests
 	uv run pytest
+
+logs: ## Follow service logs
+	docker compose logs -f
 
 status: ## Display status for running services
 	docker compose ps
