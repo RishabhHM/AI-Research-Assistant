@@ -5,6 +5,7 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 from src.config import Settings, get_settings
 from src.db.database import Database
+from src.services.ollama.client import OllamaClient
 
 
 def get_database(request: Request) -> Database:
@@ -16,6 +17,11 @@ def get_db_session(database: Annotated[Database, Depends(get_database)]) -> Gene
         yield session
 
 
+def get_ollama(request: Request) -> OllamaClient:
+    return request.app.state.ollama
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 DatabaseDep = Annotated[Database, Depends(get_database)]
 SessionDep = Annotated[Session, Depends(get_db_session)]
+OllamaDep = Annotated[OllamaClient, Depends(get_ollama)]

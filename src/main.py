@@ -6,6 +6,7 @@ from src.config import get_settings
 from src.db.database import Database
 from src.models import create_tables
 from src.routers import papers, ping
+from src.services.ollama.client import OllamaClient
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -24,9 +25,12 @@ async def lifespan(app: FastAPI):
     create_tables(database.engine)
     app.state.database = database
 
+    app.state.ollama = OllamaClient(settings)
+
     yield  # the app serves requests here
 
     # Shutdown: runs once, when the server stops
+    await app.state.ollama.close()
     database.teardown()
     logger.info("Shutdown complete")
 
