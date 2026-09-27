@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 from src.config import Settings
+from src.db.base import Base
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +45,9 @@ class Database:
             with self.engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
                 logger.info("Database connection test successful")
+
+            Base.metadata.create_all(bind=self.engine)
+            logger.info("Tables ready: %s", ", ".join(Base.metadata.tables))
 
             logger.info("PostgreSQL database initialized successfully")
             logger.info(f"Database: {self.engine.url.database}")

@@ -11,7 +11,7 @@ build: ## Build and start all services
 	docker compose up --build -d
 
 start: ## Start all services
-	docker compose start -d
+	docker compose start
 
 stop: ## Stop all services
 	docker compose stop
