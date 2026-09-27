@@ -26,9 +26,9 @@ class Settings(DefaultSettings):
 
     # PostgreSQL configuration
     postgres_database_url: str = "postgresql://rag_user:rag_password@localhost:5432/rag_db"
-    postgres_echo_sql: bool = False
-    postgres_pool_size: int = 20
-    postgres_max_overflow: int = 0
+    postgres_echo_sql: bool = Field(default=False, description="Enable SQL query logging")
+    postgres_pool_size: int = Field(default=20, description="Database connection pool size")
+    postgres_max_overflow: int = Field(default=0, description="Maximum pool overflow")
 
     # OpenSearch configuration
     opensearch_host: str = "http://localhost:9200"

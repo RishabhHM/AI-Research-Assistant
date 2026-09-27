@@ -1,0 +1,38 @@
+name: research_rag
+
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - rag-network
+  
+  dbeaver:
+    image: dbeaver/cloudbeaver:latest
+    ports:
+      - 8978:8978
+    networks:
+      - rag-network
+
+
+volumes:
+  postgres_data:
+
+
+networks:
+  rag-network:
+    driver: bridge

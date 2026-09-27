@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from src.config import get_settings
+from src.db.database import Database
 from src.routers import ping
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -16,9 +17,14 @@ async def lifespan(app: FastAPI):
     app.state.settings = settings
     logger.info("Starting %s v%s (%s)", settings.service_name, settings.app_version, settings.environment)
 
+    database = Database(settings)
+    database.startup()
+    app.state.database = database
+
     yield  # the app serves requests here
 
     # Shutdown: runs once, when the server stops
+    database.teardown()
     logger.info("Shutdown complete")
 
 
