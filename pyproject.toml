@@ -45,3 +45,6 @@ src = ["src", "tests"]
 lint.select = [
   "I",
 ]
+
+[tool.mypy]
+explicit_package_bases = true

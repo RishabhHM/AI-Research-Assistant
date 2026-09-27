@@ -1,0 +1,33 @@
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from src.config import get_settings
+from src.routers import ping
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup: runs once, before the first request
+    settings = get_settings()
+    app.state.settings = settings
+    logger.info("Starting %s v%s (%s)", settings.service_name, settings.app_version, settings.environment)
+
+    yield  # the app serves requests here
+
+    # Shutdown: runs once, when the server stops
+    logger.info("Shutdown complete")
+
+
+settings = get_settings()
+
+app = FastAPI(
+    title="AI Research Assistant API",
+    version=settings.app_version,
+    lifespan=lifespan,
+)
+
+app.include_router(ping.router, prefix="/api/v1")
