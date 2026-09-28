@@ -30,7 +30,6 @@ dev = [
     "pytest>=9.1.1",
     "pytest-aiohttp>=1.1.1",
     "pytest-cov>=7.1.0",
-    "pytest-dotenv>=0.5.2",
     "pytest-env>=1.7.1",
     "pytest-mock>=3.15.1",
     "ruff>=0.16.9",
@@ -47,3 +46,7 @@ lint.select = [
 
 [tool.mypy]
 explicit_package_bases = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]      # so tests can `from src.main import app`
+testpaths = ["tests"]   # only collect tests from tests/
