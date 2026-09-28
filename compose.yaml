@@ -35,6 +35,7 @@ services:
       - POSTGRES_DB=${POSTGRES_DB}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./airflow/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -105,11 +106,46 @@ services:
     networks:
       - rag-network
 
+  airflow:
+    build: ./airflow
+    command: standalone                   # sets up the DB and runs the scheduler, API server, DAG processor and triggerer
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      # Airflow's own settings
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/airflow_db
+      - AIRFLOW__CORE__EXECUTOR=LocalExecutor
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      # So DAGs can `import src.…` (src/ is mounted at /opt/airflow/src)
+      - PYTHONPATH=/opt/airflow
+      # Your app's settings, pointed at service names, as for the api service
+      - POSTGRES_DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - OPENSEARCH_HOST=http://opensearch:9200
+      - OLLAMA_HOST=http://ollama:11434
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./src:/opt/airflow/src
+      - airflow_logs:/opt/airflow/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    networks:
+      - rag-network
+
 
 volumes:
   postgres_data:
   opensearch_data:
   ollama_data:
+  airflow_logs:
 
 
 networks:
