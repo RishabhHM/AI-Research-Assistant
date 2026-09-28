@@ -1,4 +1,4 @@
-.PHONY: help dev build start stop restart test logs status lint format clean
+.PHONY: help dev build start stop restart test logs status lint format clean airflow-password reset
 
 help: ## Show this help message
 	@echo "Available commands:"
@@ -38,3 +38,18 @@ format: ## Format code
 clean: ## Clean up everything
 	docker compose down -v
 	docker system prune -f
+
+airflow-password: ## Print the Airflow admin password (it changes whenever the container is recreated)
+	@echo "Waiting for Airflow to generate the password..."
+	@until docker compose exec -T airflow test -f /opt/airflow/simple_auth_manager_passwords.json.generated 2>/dev/null; do sleep 5; done
+	@docker compose exec -T airflow cat /opt/airflow/simple_auth_manager_passwords.json.generated
+	@echo ""
+
+reset: ## ⚠️ Delete ALL data volumes and rebuild from scratch
+	docker compose down -v
+	docker compose up --build -d
+	@echo "Waiting for Ollama..." && until docker compose exec -T ollama ollama list >/dev/null 2>&1; do sleep 2; done
+	docker compose exec -T ollama ollama pull llama3.2:1b
+	@echo "Waiting for the API..." && until curl -fs localhost:8000/api/v1/ping >/dev/null; do sleep 2; done
+	uv run python -m scripts.seed_paper
+	@$(MAKE) airflow-password
