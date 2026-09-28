@@ -7,6 +7,7 @@ from src.db.database import Database
 from src.models import create_tables
 from src.routers import papers, ping
 from src.services.ollama.client import OllamaClient
+from src.services.opensearch.client import OpenSearchClient
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -25,7 +26,9 @@ async def lifespan(app: FastAPI):
     create_tables(database.engine)
     app.state.database = database
 
+    # Connecting services for the APP lifespan
     app.state.ollama = OllamaClient(settings)
+    app.state.opensearch = OpenSearchClient(settings)
 
     yield  # the app serves requests here
 

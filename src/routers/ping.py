@@ -1,10 +1,13 @@
+import asyncio
+
 from fastapi import APIRouter
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import text
 from src.db.database import Database
-from src.dependencies import DatabaseDep, OllamaDep, SettingsDep
+from src.dependencies import DatabaseDep, OllamaDep, OpenSearchDep, SettingsDep
 from src.schemas.health import HealthResponse, ServiceStatus
 from src.services.ollama.client import OllamaClient
+from src.services.opensearch.client import OpenSearchClient
 
 router = APIRouter(tags=["Health"])
 
@@ -36,6 +39,16 @@ async def _check_ollama(ollama: OllamaClient) -> ServiceStatus:
     return ServiceStatus(status="healthy", message=f"Model '{ollama.default_model}' available")
 
 
+def _check_opensearch(opensearch: OpenSearchClient) -> ServiceStatus:
+    try:
+        status = opensearch.cluster_health(timeout=5.0)
+    except Exception as e:
+        return ServiceStatus(status="unhealthy", message=f"Unreachable: {e}")
+    if status == "red":
+        return ServiceStatus(status="unhealthy", message="Cluster status: red")
+    return ServiceStatus(status="healthy", message=f"Cluster status: {status}")
+
+
 @router.get(
     "/health",
     response_model=HealthResponse,
@@ -44,7 +57,12 @@ async def _check_ollama(ollama: OllamaClient) -> ServiceStatus:
     response_description="Service health information",
     tags=["Health"],
 )
-async def health_check(settings: SettingsDep, database: DatabaseDep, ollama: OllamaDep) -> HealthResponse:
+async def health_check(
+    settings: SettingsDep,
+    database: DatabaseDep,
+    ollama: OllamaDep,
+    opensearch: OpenSearchDep,
+) -> HealthResponse:
     """
     Comprehensive health check endpoint for monitoring and load balancer probes.
 
@@ -68,10 +86,12 @@ async def health_check(settings: SettingsDep, database: DatabaseDep, ollama: Oll
         }
         ```
     """
-    services = {
-        "database": await run_in_threadpool(_check_database, database),
-        "ollama": await _check_ollama(ollama),
-    }
+    db_status, ollama_status, opensearch_status = await asyncio.gather(
+        run_in_threadpool(_check_database, database),
+        _check_ollama(ollama),
+        run_in_threadpool(_check_opensearch, opensearch),
+    )
+    services = {"database": db_status, "ollama": ollama_status, "opensearch": opensearch_status}
     overall = "ok" if all(s.status == "healthy" for s in services.values()) else "degraded"
 
     return HealthResponse(

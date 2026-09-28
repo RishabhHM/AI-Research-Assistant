@@ -12,6 +12,7 @@ services:
       # Inside Docker, "localhost" is the container itself, so reach Postgres by its service name
       - POSTGRES_DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - OLLAMA_HOST=http://ollama:11434
+      - OPENSEARCH_HOST=http://opensearch:9200
     depends_on:
       postgres:
         condition: service_healthy
@@ -49,6 +50,45 @@ services:
       - 8978:8978
     networks:
       - rag-network
+
+  opensearch:
+    image: opensearchproject/opensearch:2.19.0
+    environment:
+      - discovery.type=single-node  # one node, no cluster formation
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m  # cap the JVM heap (the default wants far more)
+      - DISABLE_SECURITY_PLUGIN=true  # plain HTTP, no auth: LOCAL DEVELOPMENT ONLY
+      - DISABLE_INSTALL_DEMO_CONFIG=true  # skip demo certificates/users (they need an admin password)
+      - bootstrap.memory_lock=true  # keep the heap in RAM, never swapped
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    ports:
+      - "9200:9200"
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s  # the JVM takes a while to start
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  opensearch-dashboards:
+    image: opensearchproject/opensearch-dashboards:2.19.0   # must match the OpenSearch version
+    environment:
+      - OPENSEARCH_HOSTS=["http://opensearch:9200"]
+      - DISABLE_SECURITY_DASHBOARDS_PLUGIN=true
+    ports:
+      - "5601:5601"
+    depends_on:
+      opensearch:
+        condition: service_healthy
+    networks:
+      - rag-network
   
   ollama:
     image: ollama/ollama:0.11.2
@@ -68,6 +108,7 @@ services:
 
 volumes:
   postgres_data:
+  opensearch_data:
   ollama_data:
 
 
