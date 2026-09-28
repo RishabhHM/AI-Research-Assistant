@@ -8,7 +8,9 @@ logger = logging.getLogger(__name__)
 
 
 class OllamaClient:
-    """Talks to the Ollama HTTP API. One shared instance per app."""
+    """
+    Talks to the Ollama HTTP API. One shared instance per app.
+    """
 
     def __init__(self, settings: Settings):
         self.default_model = settings.ollama_default_model

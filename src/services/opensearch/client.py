@@ -7,7 +7,9 @@ logger = logging.getLogger(__name__)
 
 
 class OpenSearchClient:
-    """Talks to OpenSearch. One shared instance per app."""
+    """
+    Talks to OpenSearch. One shared instance per app.
+    """
 
     def __init__(self, settings: Settings):
         self._client = OpenSearch(hosts=[settings.opensearch_host], timeout=30)
