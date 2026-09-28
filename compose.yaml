@@ -5,7 +5,7 @@ services:
   api:
     build: .
     ports:
-      - 8000:8000
+      - "127.0.0.1:8000:8000"
     env_file:
       - .env
     environment:
@@ -28,7 +28,7 @@ services:
   postgres:
     image: postgres:16-alpine
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
@@ -48,7 +48,7 @@ services:
   dbeaver:
     image: dbeaver/cloudbeaver:latest
     ports:
-      - 8978:8978
+      - "127.0.0.1:8978:8978"
     networks:
       - rag-network
 
@@ -65,7 +65,7 @@ services:
         soft: -1
         hard: -1
     ports:
-      - "9200:9200"
+      - "127.0.0.1:9200:9200"
     volumes:
       - opensearch_data:/usr/share/opensearch/data
     healthcheck:
@@ -84,7 +84,7 @@ services:
       - OPENSEARCH_HOSTS=["http://opensearch:9200"]
       - DISABLE_SECURITY_DASHBOARDS_PLUGIN=true
     ports:
-      - "5601:5601"
+      - "127.0.0.1:5601:5601"
     depends_on:
       opensearch:
         condition: service_healthy
@@ -94,7 +94,7 @@ services:
   ollama:
     image: ollama/ollama:0.11.2
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     volumes:
       - ollama_data:/root/.ollama
     healthcheck:
@@ -110,7 +110,7 @@ services:
     build: ./airflow
     command: standalone                   # sets up the DB and runs the scheduler, API server, DAG processor and triggerer
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     env_file:
       - .env
     environment:
