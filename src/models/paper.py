@@ -4,14 +4,14 @@ from datetime import UTC, datetime
 from sqlalchemy import DateTime, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
-from src.db.base import Base
+from src.db.base import Base, TimestampMixin
 
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-class Paper(Base):
+class Paper(TimestampMixin, Base):
     __tablename__ = "papers"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
