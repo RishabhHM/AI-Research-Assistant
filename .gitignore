@@ -262,6 +262,6 @@ ollama_data/
 data/
 
 # Test files and generated test output
-test_*.py
+# test_*.py
 test_output/
 test_data/
