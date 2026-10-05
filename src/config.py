@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +12,17 @@ class DefaultSettings(BaseSettings):
         frozen=True,
         env_nested_delimiter="__",
     )
+
+
+class ArxivSettings(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    base_url: str = "https://export.arxiv.org/api/query"
+    search_category: str = "cs.AI"
+    max_results: int = Field(default=100, ge=1, le=2000, description="Papers per API request")
+    rate_limit_delay: float = Field(default=3.0, ge=3.0, description="Seconds between arXiv requests (arXiv terms)")
+    timeout_seconds: float = Field(default=30.0, gt=0)
+    max_retries: int = Field(default=3, ge=0)
 
 
 class Settings(DefaultSettings):
@@ -39,6 +50,9 @@ class Settings(DefaultSettings):
     ollama_models: str | list[str] = Field(default=["gpt-oss:20b", "llama3.2:1b"])
     ollama_default_model: str = "llama3.2:1b"
     ollama_timeout: int = 300  # 5 minutes for large model operations
+
+    # arXiv API
+    arxiv: ArxivSettings = Field(default_factory=ArxivSettings)
 
     @field_validator("ollama_models", mode="before")
     @classmethod
