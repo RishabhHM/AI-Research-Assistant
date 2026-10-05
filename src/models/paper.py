@@ -1,14 +1,10 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import DateTime, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from src.db.base import Base, TimestampMixin
-
-
-def utcnow() -> datetime:
-    return datetime.now(UTC)
 
 
 class Paper(TimestampMixin, Base):
@@ -22,6 +18,3 @@ class Paper(TimestampMixin, Base):
     categories: Mapped[list[str]] = mapped_column(JSONB)
     published_date: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     pdf_url: Mapped[str] = mapped_column(String)
-
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
