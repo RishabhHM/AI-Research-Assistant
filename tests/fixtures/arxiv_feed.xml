@@ -1,0 +1,54 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- Real export.arxiv.org entries, combined into one feed. Only entry 3 is edited (its PDF link is removed). -->
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <title>arXiv Query: search_query=&amp;id_list=1810.04805,cs/0112017,1706.03762&amp;start=0&amp;max_results=10</title>
+  <opensearch:itemsPerPage>10</opensearch:itemsPerPage>
+  <opensearch:totalResults>3</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+
+  <!-- 1. A normal modern entry. It is on version 2, and its summary wraps onto an indented second line. -->
+  <entry>
+    <id>http://arxiv.org/abs/1810.04805v2</id>
+    <title>BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding</title>
+    <updated>2019-05-24T20:37:26Z</updated>
+    <link href="https://arxiv.org/abs/1810.04805v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1810.04805v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We introduce a new language representation model called BERT, which stands for Bidirectional Encoder Representations from Transformers. Unlike recent language representation models, BERT is designed to pre-train deep bidirectional representations from unlabeled text by jointly conditioning on both left and right context in all layers. As a result, the pre-trained BERT model can be fine-tuned with just one additional output layer to create state-of-the-art models for a wide range of tasks, such as question answering and language inference, without substantial task-specific architecture modifications.
+  BERT is conceptually simple and empirically powerful. It obtains new state-of-the-art results on eleven natural language processing tasks, including pushing the GLUE score to 80.5% (7.7% point absolute improvement), MultiNLI accuracy to 86.7% (4.6% absolute improvement), SQuAD v1.1 question answering Test F1 to 93.2 (1.5 point absolute improvement) and SQuAD v2.0 Test F1 to 83.1 (5.1 point absolute improvement).</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2018-10-11T00:50:01Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author><name>Jacob Devlin</name></author>
+    <author><name>Ming-Wei Chang</name></author>
+    <author><name>Kenton Lee</name></author>
+    <author><name>Kristina Toutanova</name></author>
+  </entry>
+
+  <!-- 2. An old-style ID: the archive name and a slash are part of the ID. Its summary starts with spaces. -->
+  <entry>
+    <id>http://arxiv.org/abs/cs/0112017v1</id>
+    <title>Using Structural Metadata to Localize Experience of Digital Content</title>
+    <updated>2001-12-14T18:55:11Z</updated>
+    <link href="https://arxiv.org/abs/cs/0112017v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/cs/0112017v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>  With the increasing technical sophistication of both information consumers and providers, there is increasing demand for more meaningful experiences of digital information.</summary>
+    <category term="cs.DL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2001-12-14T18:55:11Z</published>
+    <arxiv:primary_category term="cs.DL"/>
+    <author><name>Naomi Dushay</name></author>
+  </entry>
+
+  <!-- 3. Edited to be malformed: the PDF link is removed. It should be skipped without failing the whole feed. -->
+  <entry>
+    <id>http://arxiv.org/abs/1706.03762v7</id>
+    <title>Attention Is All You Need</title>
+    <updated>2023-08-02T00:41:18Z</updated>
+    <link href="https://arxiv.org/abs/1706.03762v7" rel="alternate" type="text/html"/>
+    <summary>The dominant sequence transduction models are based on complex recurrent or convolutional neural networks in an encoder-decoder configuration.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2017-06-12T17:57:34Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author><name>Ashish Vaswani</name></author>
+  </entry>
+</feed>
