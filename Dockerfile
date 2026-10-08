@@ -21,6 +21,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # Current uv sync happens before COPY src, which is good. 
 # Now, changing src/main.py doesn't force Docker to reinstall all your dependencies. 
 COPY src /app/src
+COPY alembic.ini /app/alembic.ini
+COPY migrations /app/migrations
 
 # Final runtime image: includes a minimal Linux (Debian) environment + Python needed to run the app.
 # uv/build tools are left behind in the build stage.

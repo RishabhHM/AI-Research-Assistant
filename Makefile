@@ -1,4 +1,4 @@
-.PHONY: help dev build start stop restart test logs status lint format clean airflow-password reset
+.PHONY: help dev build start stop restart test logs status lint format clean migrate migration airflow-password reset
 
 help: ## Show this help message
 	@echo "Available commands:"
@@ -38,6 +38,13 @@ format: ## Format code
 clean: ## Clean up everything
 	docker compose down -v
 	docker system prune -f
+
+migrate: ## Apply database migrations to the local database
+	uv run alembic upgrade head
+
+migration: ## Create a migration from model changes: make migration m="add pdf status"
+	@test -n "$(m)" || (echo 'Usage: make migration m="describe the change"' && exit 1)
+	uv run alembic revision --autogenerate -m "$(m)"
 
 airflow-password: ## Print the Airflow admin password (it changes whenever the container is recreated)
 	@echo "Waiting for Airflow to generate the password..."

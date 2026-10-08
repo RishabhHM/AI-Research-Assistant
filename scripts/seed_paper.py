@@ -2,7 +2,6 @@ from datetime import UTC, datetime
 
 from src.config import get_settings
 from src.db.database import Database
-from src.models import create_tables
 from src.repositories.paper import PaperRepository
 from src.schemas.paper import PaperCreate
 
@@ -10,7 +9,6 @@ from src.schemas.paper import PaperCreate
 def main() -> None:
     database = Database(get_settings())
     database.startup()
-    create_tables(database.engine)
     try:
         with database.get_session() as session:
             paper = PaperRepository(session).upsert(

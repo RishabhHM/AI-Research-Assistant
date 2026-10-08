@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.20.1",
     "fastapi[standard]>=0.141.1",
     "httpx>=0.28.1",
     "opensearch-py>=3.2.0",

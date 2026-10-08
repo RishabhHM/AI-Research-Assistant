@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from src.config import get_settings
 from src.db.database import Database
-from src.models import create_tables
 from src.routers import ask, papers, ping
 from src.services.ollama.client import OllamaClient
 from src.services.opensearch.client import OpenSearchClient
@@ -22,8 +21,6 @@ async def lifespan(app: FastAPI):
 
     database = Database(settings)
     database.startup()
-    assert database.engine is not None
-    create_tables(database.engine)
     app.state.database = database
 
     # Connecting services for the APP lifespan
