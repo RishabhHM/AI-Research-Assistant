@@ -1,9 +1,13 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from src.models.paper import Paper
 from src.schemas.paper import PaperCreate
+
+# Metadata from arXiv. Re-fetching a paper refreshes these, and nothing else (2B's PDF columns stay untouched).
+ARXIV_METADATA_COLUMNS = ("title", "authors", "abstract", "categories", "published_date", "pdf_url")
 
 
 class PaperRepository:
@@ -40,3 +44,19 @@ class PaperRepository:
         self.session.commit()
         self.session.refresh(paper)
         return paper
+
+    def upsert_many(self, papers: list[PaperCreate]) -> int:
+        """Insert new papers and refresh metadata of existing ones, in one statement."""
+        # Postgres rejects a batch that touches the same row twice; the last copy wins.
+        unique = {paper.arxiv_id: paper for paper in papers}
+        if not unique:
+            return 0
+
+        stmt = insert(Paper).values([paper.model_dump() for paper in unique.values()])
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[Paper.arxiv_id],
+            set_={**{column: stmt.excluded[column] for column in ARXIV_METADATA_COLUMNS}, "updated_at": func.now()},
+        )
+        self.session.execute(stmt)
+        self.session.commit()
+        return len(unique)
