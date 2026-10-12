@@ -36,6 +36,9 @@ dev = [
     "ruff>=0.16.9",
     "testcontainers>=4.15.0",
 ]
+pipeline = [
+    "docling>=2.144.0",
+]
 
 [tool.ruff]
 line-length = 130
@@ -51,3 +54,6 @@ explicit_package_bases = true
 [tool.pytest.ini_options]
 pythonpath = ["."]      # so tests can `from src.main import app`
 testpaths = ["tests"]   # only collect tests from tests/
+
+[tool.uv]
+default-groups = ["dev", "pipeline"]   # local `uv sync` installs both
