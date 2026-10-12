@@ -126,6 +126,7 @@ services:
       - POSTGRES_DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - OPENSEARCH_HOST=http://opensearch:9200
       - OLLAMA_HOST=http://ollama:11434
+      - PDF__CACHE_DIR=/opt/airflow/data/pdfs
     volumes:
       - ./airflow/dags:/opt/airflow/dags
       - ./src:/opt/airflow/src
@@ -165,6 +166,7 @@ volumes:
   opensearch_data:
   ollama_data:
   airflow_logs:
+  pdf_cache:
 
 
 networks:

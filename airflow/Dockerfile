@@ -6,3 +6,7 @@ COPY requirements.txt /requirements.txt
 # The constraints file pins every dependency to the versions this Airflow release was tested with.
 RUN pip install --no-cache-dir "apache-airflow==${AIRFLOW_VERSION}" -r /requirements.txt \
     --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.13.txt"
+
+# Create the PDF cache folder as the airflow user. A new named volume copies this folder's
+# ownership; without it, Docker creates the mount point as root and writes fail.
+RUN mkdir -p /opt/airflow/data/pdfs
