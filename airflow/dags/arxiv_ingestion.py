@@ -5,7 +5,7 @@ from airflow.sdk import Param, dag, task
 
 @dag(
     dag_id="arxiv_ingestion",
-    schedule=None,  # manual for now; 2C adds the daily schedule and a gap-free date window
+    schedule=None,  # manual for now; we will add the daily schedule and a gap-free date window
     start_date=datetime(2026, 1, 1),
     catchup=False,
     tags=["stage2", "arxiv"],

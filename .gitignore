@@ -265,3 +265,6 @@ data/
 # test_*.py
 test_output/
 test_data/
+
+# VSCode
+.vscode/
