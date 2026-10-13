@@ -128,6 +128,7 @@ services:
       - OLLAMA_HOST=http://ollama:11434
       - PDF__CACHE_DIR=/opt/airflow/data/pdfs
       - HF_HUB_OFFLINE=1   # fail loudly if Docling ever tries to download a model at runtime
+      - PDF__ARTIFACTS_PATH=/home/airflow/.cache/docling/models
     volumes:
       - ./airflow/dags:/opt/airflow/dags
       - ./src:/opt/airflow/src
