@@ -11,6 +11,7 @@ from airflow.sdk import Param, dag, task
     tags=["stage2", "arxiv"],
     params={
         "target_date": Param(None, type=["null", "string"], format="date", description="YYYY-MM-DD; empty = yesterday (UTC)"),
+        "pdf_limit": Param(5, type="integer", minimum=1, description="Max PDFs to parse this run (~45 s each)"),
     },
 )
 def arxiv_ingestion():
@@ -37,7 +38,31 @@ def arxiv_ingestion():
             database.teardown()
         return {"date": day.isoformat(), "papers_saved": saved}
 
-    ingest_metadata()
+    @task
+    def process_pdfs() -> dict:
+        from dataclasses import asdict
+
+        from airflow.sdk import get_current_context
+        from src.config import get_settings
+        from src.db.database import Database
+        from src.services.arxiv.client import ArxivClient
+        from src.services.pdf_cache import PdfCache
+        from src.services.pdf_parser import DoclingParser
+        from src.services.processing import process_pending_pdfs
+
+        limit = get_current_context()["params"]["pdf_limit"]
+        settings = get_settings()
+        database = Database(settings)
+        database.startup()
+        try:
+            with ArxivClient(settings.arxiv) as client:
+                parser = DoclingParser(settings.pdf)  # loads the models once for the whole batch
+                report = process_pending_pdfs(client, PdfCache(settings.pdf.cache_dir), parser, database, settings.pdf, limit)
+        finally:
+            database.teardown()
+        return asdict(report)
+
+    ingest_metadata() >> process_pdfs()
 
 
 arxiv_ingestion()
