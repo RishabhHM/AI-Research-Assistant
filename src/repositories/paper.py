@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from src.models.paper import Paper, PdfStatus
 from src.schemas.paper import PaperCreate
 
-# Metadata from arXiv. Re-fetching a paper refreshes these, and nothing else (PDF columns stay untouched).
+# Metadata from arXiv. Re-fetching a paper refreshes these; PDF columns are only reset when the PDF version changes.
 ARXIV_METADATA_COLUMNS = ("title", "authors", "abstract", "categories", "published_date", "pdf_url")
 
 
