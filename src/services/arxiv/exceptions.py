@@ -8,3 +8,7 @@ class ArxivAPIError(ArxivError):
 
 class ArxivParseError(ArxivError):
     """The response is not a usable arXiv feed."""
+
+
+class PdfTooLargeError(ArxivAPIError):
+    """The PDF exceeds the configured size limit; retrying won't help."""

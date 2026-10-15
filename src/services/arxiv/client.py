@@ -8,7 +8,7 @@ from urllib.parse import urlsplit, urlunsplit
 import httpx
 from src.config import ArxivSettings
 from src.schemas.arxiv import ArxivPaper
-from src.services.arxiv.exceptions import ArxivAPIError, ArxivParseError
+from src.services.arxiv.exceptions import ArxivAPIError, ArxivParseError, PdfTooLargeError
 from src.services.arxiv.parser import parse_feed
 from src.services.arxiv.rate_limiter import RateLimiter
 
@@ -81,7 +81,7 @@ class ArxivClient:
 
         declared = int(response.headers.get("Content-Length", 0))
         if declared > max_bytes or len(response.content) > max_bytes:
-            raise ArxivAPIError(f"PDF larger than {max_bytes // 1_000_000} MB: {url}")
+            raise PdfTooLargeError(f"PDF larger than {max_bytes // 1_000_000} MB: {url}")
         if not response.content.startswith(b"%PDF-"):
             raise ArxivAPIError(f"Not a PDF (Content-Type {response.headers.get('Content-Type')!r}): {url}")
         return response.content
