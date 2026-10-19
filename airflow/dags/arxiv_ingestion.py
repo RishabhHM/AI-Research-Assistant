@@ -1,13 +1,16 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from airflow.sdk import Param, dag, task
 
 
 @dag(
     dag_id="arxiv_ingestion",
-    schedule=None,  # manual for now; we will add the daily schedule and a gap-free date window
-    start_date=datetime(2026, 1, 1),
+    schedule="0 6 * * *",  # daily, weekends included: the lookback window makes extra runs cheap and safe
+    start_date=datetime(2026, 10, 1),
     catchup=False,
+    max_active_runs=1,  # one run at a time: keeps the arXiv rate limit within one process
+    dagrun_timeout=timedelta(hours=6),
+    default_args={"retries": 2, "retry_delay": timedelta(minutes=30)},
     tags=["stage2", "arxiv"],
     params={
         "target_date": Param(
@@ -16,7 +19,9 @@ from airflow.sdk import Param, dag, task
             format="date",
             description="YYYY-MM-DD: fetch only this day; empty = the lookback window",
         ),
-        "pdf_limit": Param(5, type="integer", minimum=1, description="Max PDFs to parse this run (~45 s each)"),
+        "pdf_limit": Param(
+            None, type=["null", "integer"], minimum=1, description="PDFs to parse this run; empty = PDF__BATCH_SIZE"
+        ),
     },
 )
 def arxiv_ingestion():
@@ -46,7 +51,7 @@ def arxiv_ingestion():
             database.teardown()
         return {"from": from_date.isoformat(), "to": to_date.isoformat(), "papers_saved": saved}
 
-    @task
+    @task(execution_timeout=timedelta(hours=4))
     def process_pdfs() -> dict:
         from dataclasses import asdict
 
@@ -58,8 +63,8 @@ def arxiv_ingestion():
         from src.services.pdf_parser import DoclingParser
         from src.services.processing import process_pending_pdfs
 
-        limit = get_current_context()["params"]["pdf_limit"]
         settings = get_settings()
+        limit = get_current_context()["params"]["pdf_limit"] or settings.pdf.batch_size
         database = Database(settings)
         database.startup()
         try:
