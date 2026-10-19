@@ -10,33 +10,41 @@ from airflow.sdk import Param, dag, task
     catchup=False,
     tags=["stage2", "arxiv"],
     params={
-        "target_date": Param(None, type=["null", "string"], format="date", description="YYYY-MM-DD; empty = yesterday (UTC)"),
+        "target_date": Param(
+            None,
+            type=["null", "string"],
+            format="date",
+            description="YYYY-MM-DD: fetch only this day; empty = the lookback window",
+        ),
         "pdf_limit": Param(5, type="integer", minimum=1, description="Max PDFs to parse this run (~45 s each)"),
     },
 )
 def arxiv_ingestion():
     @task
     def ingest_metadata() -> dict:
-        from datetime import UTC, date, timedelta
+        from datetime import UTC
 
         from airflow.sdk import get_current_context
         from src.config import get_settings
         from src.db.database import Database
         from src.services.arxiv.client import ArxivClient
         from src.services.ingestion import ingest_metadata as ingest
+        from src.services.ingestion import resolve_window
 
-        target_date = get_current_context()["params"]["target_date"]
-        day = date.fromisoformat(target_date) if target_date else datetime.now(UTC).date() - timedelta(days=1)
-
+        context = get_current_context()
         settings = get_settings()
+        from_date, to_date = resolve_window(
+            context["params"]["target_date"], context.get("logical_date"), datetime.now(UTC), settings.arxiv.lookback_days
+        )
+
         database = Database(settings)
         database.startup()
         try:
             with ArxivClient(settings.arxiv) as client:
-                saved = ingest(client, database, day, day)
+                saved = ingest(client, database, from_date, to_date)
         finally:
             database.teardown()
-        return {"date": day.isoformat(), "papers_saved": saved}
+        return {"from": from_date.isoformat(), "to": to_date.isoformat(), "papers_saved": saved}
 
     @task
     def process_pdfs() -> dict:
