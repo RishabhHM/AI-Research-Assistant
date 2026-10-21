@@ -95,3 +95,16 @@ class PaperRepository:
         )
         self.session.execute(stmt)
         self.session.commit()
+
+    def pdf_status_counts(self) -> dict[str, int]:
+        rows = self.session.execute(select(Paper.pdf_status, func.count()).group_by(Paper.pdf_status))
+        return {status: count for status, count in rows.tuples()}
+
+    def count_retries_exhausted(self, max_attempts: int) -> int:
+        """Failed PDFs that won't be retried any more: these need a human to look at them."""
+        stmt = (
+            select(func.count())
+            .select_from(Paper)
+            .where(Paper.pdf_status == PdfStatus.failed, Paper.pdf_attempts >= max_attempts)
+        )
+        return self.session.scalar(stmt) or 0
