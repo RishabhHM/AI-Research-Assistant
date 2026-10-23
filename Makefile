@@ -1,4 +1,4 @@
-.PHONY: help dev build start stop restart test logs status lint format clean migrate migration airflow-password reset
+.PHONY: help dev build start stop restart test logs status lint check-dags format clean migrate migration airflow-password reset
 
 help: ## Show this help message
 	@echo "Available commands:"
@@ -30,7 +30,10 @@ status: ## Display status for running services
 
 lint: ## Lint and type check
 	uv run ruff check --fix
-	uv run mypy src/
+	uv run mypy src/ airflow/dags/
+
+check-dags: ## Show DAG import errors as Airflow sees them (needs the airflow container running)
+	docker compose exec -T airflow airflow dags list-import-errors
 
 format: ## Format code
 	uv run ruff format
