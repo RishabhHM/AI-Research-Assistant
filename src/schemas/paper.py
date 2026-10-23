@@ -19,10 +19,32 @@ class PaperCreate(PaperBase):
 
 
 class PaperResponse(PaperBase):
-    """What the API returns."""
+    """A paper in lists: metadata plus where its PDF is in the pipeline."""
 
     model_config = ConfigDict(from_attributes=True)  # allows building this from a Paper ORM object
 
     id: UUID
+    pdf_status: str
     created_at: datetime
     updated_at: datetime
+
+
+class SectionResponse(BaseModel):
+    title: str
+    text: str
+
+
+class PaperDetailResponse(PaperResponse):
+    """One paper, including its parsed content."""
+
+    sections: list[SectionResponse] | None = None
+    parser_version: str | None = None
+    pdf_processed_at: datetime | None = None
+    pdf_error: str | None = None
+
+
+class PaperStats(BaseModel):
+    total_papers: int
+    by_status: dict[str, int]
+    retries_exhausted: int
+    latest_published_date: datetime | None
