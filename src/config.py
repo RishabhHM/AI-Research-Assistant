@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -23,6 +24,13 @@ class ArxivSettings(BaseModel):
     rate_limit_delay: float = Field(default=3.0, ge=3.0, description="Seconds between arXiv requests (arXiv terms)")
     timeout_seconds: float = Field(default=30.0, gt=0)
     max_retries: int = Field(default=3, ge=0)
+
+
+class PdfSettings(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    cache_dir: Path = Path("data/pdfs")
+    max_size_mb: int = Field(default=20, ge=1, description="Larger PDFs are rejected before download/parsing")
 
 
 class Settings(DefaultSettings):
@@ -53,6 +61,9 @@ class Settings(DefaultSettings):
 
     # arXiv API
     arxiv: ArxivSettings = Field(default_factory=ArxivSettings)
+
+    # PDF download and cache
+    pdf: PdfSettings = Field(default_factory=PdfSettings)
 
     @field_validator("ollama_models", mode="before")
     @classmethod

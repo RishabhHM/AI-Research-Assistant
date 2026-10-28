@@ -5,7 +5,7 @@ import httpx
 import pytest
 from src.config import ArxivSettings
 from src.services.arxiv.client import USER_AGENT, ArxivClient
-from src.services.arxiv.exceptions import ArxivAPIError
+from src.services.arxiv.exceptions import ArxivAPIError, PdfTooLargeError
 
 FEED = (Path(__file__).parent / "fixtures" / "arxiv_feed.xml").read_text()
 ERROR_FEED = """<feed xmlns="http://www.w3.org/2005/Atom">
@@ -67,7 +67,9 @@ def test_gives_up_after_max_retries():
 
 
 def test_client_error_is_not_retried_and_explains_why():
-    client, requests, _ = make_client([httpx.Response(400, text=ERROR_FEED)])
+    client, requests, _ = make_client(
+        [httpx.Response(400, text=ERROR_FEED, headers={"Content-Type": "application/atom+xml; charset=utf-8"})]
+    )
 
     with pytest.raises(ArxivAPIError, match="incorrect id format"):
         client.search("id:1234")
@@ -99,3 +101,32 @@ def test_fetch_by_date_stops_on_empty_page():
 
     assert client.fetch_by_submitted_date(date(2026, 10, 1), date(2026, 10, 1)) == []
     assert len(requests) == 1
+
+
+def test_download_pdf_uses_export_host_and_returns_bytes():
+    client, requests, _ = make_client([httpx.Response(200, content=b"%PDF-1.5 ...")])
+
+    assert client.download_pdf("https://arxiv.org/pdf/1810.04805v2", max_bytes=1000) == b"%PDF-1.5 ..."
+    assert requests[0].url.host == "export.arxiv.org"
+
+
+def test_download_pdf_rejects_too_large():
+    client, _, _ = make_client([httpx.Response(200, content=b"%PDF-" + b"x" * 2000)])
+
+    with pytest.raises(PdfTooLargeError):
+        client.download_pdf("https://arxiv.org/pdf/1810.04805v2", max_bytes=1000)
+
+
+def test_download_pdf_rejects_html_served_as_200():
+    client, _, _ = make_client([httpx.Response(200, text="<html>PDF unavailable</html>", headers={"Content-Type": "text/html"})])
+
+    with pytest.raises(ArxivAPIError, match="Not a PDF"):
+        client.download_pdf("https://arxiv.org/pdf/1810.04805v2", max_bytes=1000)
+
+
+def test_pdf_404_reports_reason_not_xml_error():
+    client, requests, _ = make_client([httpx.Response(404, text="<html>Not found</html>", headers={"Content-Type": "text/html"})])
+
+    with pytest.raises(ArxivAPIError, match="Not Found"):
+        client.download_pdf("https://arxiv.org/pdf/0000.00000v1", max_bytes=1000)
+    assert len(requests) == 1  # 404 is not retried

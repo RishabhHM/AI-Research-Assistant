@@ -3,11 +3,12 @@ import random
 import time
 from collections.abc import Callable
 from datetime import date
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from src.config import ArxivSettings
 from src.schemas.arxiv import ArxivPaper
-from src.services.arxiv.exceptions import ArxivAPIError, ArxivParseError
+from src.services.arxiv.exceptions import ArxivAPIError, ArxivParseError, PdfTooLargeError
 from src.services.arxiv.parser import parse_feed
 from src.services.arxiv.rate_limiter import RateLimiter
 
@@ -73,6 +74,18 @@ class ArxivClient:
         logger.info("Fetched %d papers submitted %s to %s", len(papers), from_date, to_date)
         return papers
 
+    def download_pdf(self, pdf_url: str, max_bytes: int) -> bytes:
+        """Download a PDF through the shared rate limiter and retries. Raises if it isn't a PDF or is too big."""
+        url = _export_host(pdf_url)
+        response = self._get(url)
+
+        declared = int(response.headers.get("Content-Length", 0))
+        if declared > max_bytes or len(response.content) > max_bytes:
+            raise PdfTooLargeError(f"PDF larger than {max_bytes // 1_000_000} MB: {url}")
+        if not response.content.startswith(b"%PDF-"):
+            raise ArxivAPIError(f"Not a PDF (Content-Type {response.headers.get('Content-Type')!r}): {url}")
+        return response.content
+
     def _get(self, url: str, params: dict | None = None) -> httpx.Response:
         attempts = self._settings.max_retries + 1
         for attempt in range(1, attempts + 1):
@@ -103,14 +116,23 @@ class ArxivClient:
 
 
 def _api_message(response: httpx.Response) -> str:
-    """arXiv explains 400s inside an Atom error entry; fall back to the start of the body."""
-    try:
-        parse_feed(response.text)
-    except ArxivParseError as e:
-        return str(e)
-    return response.text[:200]
+    """arXiv explains API 400s inside an Atom error entry; other errors (e.g. 404 pages) are plain HTML."""
+    if "xml" in response.headers.get("Content-Type", ""):
+        try:
+            parse_feed(response.text)
+        except ArxivParseError as e:
+            return str(e)
+    return response.reason_phrase or response.text[:200]
 
 
 def _retry_after_seconds(response: httpx.Response) -> float | None:
     value = response.headers.get("Retry-After", "")
     return float(value) if value.isdigit() else None
+
+
+def _export_host(url: str) -> str:
+    """arXiv asks automated clients to use export.arxiv.org (it serves the same PDFs)."""
+    parts = urlsplit(url)
+    if parts.netloc in {"arxiv.org", "www.arxiv.org"}:
+        return urlunsplit(("https", "export.arxiv.org", parts.path, parts.query, ""))
+    return url
