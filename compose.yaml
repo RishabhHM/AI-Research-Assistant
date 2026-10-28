@@ -125,6 +125,7 @@ services:
       - OPENSEARCH_HOST=http://opensearch:9200
       - OLLAMA_HOST=http://ollama:11434
       - PDF__CACHE_DIR=/opt/airflow/data/pdfs
+      - HF_HUB_OFFLINE=1   # fail loudly if Docling ever tries to download a model at runtime
     volumes:
       - ./airflow/dags:/opt/airflow/dags
       - ./src:/opt/airflow/src

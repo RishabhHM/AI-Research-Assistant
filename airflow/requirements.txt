@@ -1,2 +1,3 @@
 pydantic-settings
 opensearch-py
+docling==2.144.0
