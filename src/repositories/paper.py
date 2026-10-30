@@ -1,9 +1,9 @@
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
-from src.models.paper import Paper
+from src.models.paper import Paper, PdfStatus
 from src.schemas.paper import PaperCreate
 
 # Metadata that comes from arXiv. Re-fetching a paper refreshes these and nothing else,
@@ -47,17 +47,54 @@ class PaperRepository:
         return paper
 
     def upsert_many(self, papers: list[PaperCreate]) -> int:
-        """Insert new papers and refresh metadata of existing ones, in one statement."""
+        """
+        Insert new papers and refresh metadata of existing ones, in one statement.
+
+        If a paper's PDF version changed (new pdf_url), its PDF is queued for parsing again.
+        """
         # Postgres rejects a batch that touches the same row twice; the last copy wins.
         unique = {paper.arxiv_id: paper for paper in papers}
         if not unique:
             return 0
 
         stmt = insert(Paper).values([paper.model_dump() for paper in unique.values()])
+        # Inside ON CONFLICT, Paper.<column> is the stored row and stmt.excluded.<column> is the incoming one.
+        # pdf_url carries the arXiv version (…v2), so a different URL means a new version of the paper.
+        new_version = Paper.pdf_url != stmt.excluded.pdf_url
         stmt = stmt.on_conflict_do_update(
             index_elements=[Paper.arxiv_id],
-            set_={**{column: stmt.excluded[column] for column in ARXIV_METADATA_COLUMNS}, "updated_at": func.now()},
+            set_={
+                **{column: stmt.excluded[column] for column in ARXIV_METADATA_COLUMNS},
+                "pdf_status": case((new_version, PdfStatus.pending.value), else_=Paper.pdf_status),
+                "pdf_attempts": case((new_version, 0), else_=Paper.pdf_attempts),
+                "updated_at": func.now(),
+            },
         )
         self.session.execute(stmt)
         self.session.commit()
         return len(unique)
+
+    def get_pending_pdfs(self, limit: int, max_attempts: int) -> list[Paper]:
+        """Papers whose PDF still needs parsing: new ones, and failures with attempts left. Newest first."""
+        stmt = (
+            select(Paper)
+            .where(Paper.pdf_status.in_([PdfStatus.pending, PdfStatus.failed]), Paper.pdf_attempts < max_attempts)
+            .order_by(Paper.published_date.desc())
+            .limit(limit)
+        )
+        return list(self.session.scalars(stmt))
+
+    def mark_pdf_parsed(self, paper_id: UUID, sections: list[dict], parser_version: str) -> None:
+        self._update_pdf(paper_id, pdf_status=PdfStatus.parsed, sections=sections, parser_version=parser_version, pdf_error=None)
+
+    def mark_pdf_failed(self, paper_id: UUID, error: str, status: PdfStatus = PdfStatus.failed) -> None:
+        self._update_pdf(paper_id, pdf_status=status, pdf_error=error[:2000])
+
+    def _update_pdf(self, paper_id: UUID, **values) -> None:
+        stmt = (
+            update(Paper)
+            .where(Paper.id == paper_id)
+            .values(**values, pdf_attempts=Paper.pdf_attempts + 1, pdf_processed_at=func.now(), updated_at=func.now())
+        )
+        self.session.execute(stmt)
+        self.session.commit()

@@ -35,6 +35,7 @@ class PdfSettings(BaseModel):
     do_ocr: bool = False  # arXiv PDFs have a text layer; OCR is very slow
     do_table_structure: bool = True
     artifacts_path: Path | None = None  # Docling's model folder; None = download on first use (fine locally)
+    max_attempts: int = Field(default=3, ge=1, description="Give up on a PDF after this many failed attempts")
 
 
 class Settings(DefaultSettings):
