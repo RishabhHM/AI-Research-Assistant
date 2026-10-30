@@ -31,6 +31,10 @@ class PdfSettings(BaseModel):
 
     cache_dir: Path = Path("data/pdfs")
     max_size_mb: int = Field(default=20, ge=1, description="Larger PDFs are rejected before download/parsing")
+    max_pages: int = Field(default=30, ge=1, description="Parse only the first N pages; appendices are dropped")
+    do_ocr: bool = False  # arXiv PDFs have a text layer; OCR is very slow
+    do_table_structure: bool = True
+    artifacts_path: Path | None = None  # Docling's model folder; None = download on first use (fine locally)
 
 
 class Settings(DefaultSettings):
