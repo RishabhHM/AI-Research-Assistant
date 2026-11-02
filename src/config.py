@@ -24,6 +24,7 @@ class ArxivSettings(BaseModel):
     rate_limit_delay: float = Field(default=3.0, ge=3.0, description="Seconds between arXiv requests (arXiv terms)")
     timeout_seconds: float = Field(default=30.0, gt=0)
     max_retries: int = Field(default=3, ge=0)
+    lookback_days: int = Field(default=5, ge=1, le=30, description="Each run re-fetches this many days (late announcements)")
 
 
 class PdfSettings(BaseModel):
