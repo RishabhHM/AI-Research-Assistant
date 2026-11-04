@@ -89,7 +89,46 @@ def arxiv_ingestion():
         files, freed = PdfCache(settings.pdf.cache_dir).prune(cutoff)
         return {"files_deleted": files, "mb_freed": round(freed / 1_000_000, 1)}
 
-    ingest_metadata() >> process_pdfs() >> prune_pdf_cache()
+    @task(trigger_rule="all_done", retries=0)
+    def report() -> dict:
+        import logging
+
+        from airflow.sdk import get_current_context
+        from src.config import get_settings
+        from src.db.database import Database
+        from src.repositories.paper import PaperRepository
+
+        log = logging.getLogger("arxiv_ingestion.report")
+        ti = get_current_context()["ti"]
+        # A task only returns a value if it succeeded, so None means it failed (or never ran).
+        results = {task_id: ti.xcom_pull(task_ids=task_id) for task_id in ("ingest_metadata", "process_pdfs", "prune_pdf_cache")}
+
+        settings = get_settings()
+        database = Database(settings)
+        database.startup()
+        try:
+            with database.get_session() as session:
+                repo = PaperRepository(session)
+                by_status = repo.pdf_status_counts()
+                exhausted = repo.count_retries_exhausted(settings.pdf.max_attempts)
+        finally:
+            database.teardown()
+
+        metadata, pdfs, cache = results["ingest_metadata"], results["process_pdfs"], results["prune_pdf_cache"]
+        log.info("=== arXiv ingestion report ===")
+        log.info(
+            "Metadata: %s", f"{metadata['papers_saved']} papers, {metadata['from']} to {metadata['to']}" if metadata else "FAILED"
+        )
+        log.info("PDFs this run: %s", pdfs or "FAILED")
+        log.info("Cache: %s", cache or "FAILED")
+        log.info("Queue: %s; retries exhausted: %d", by_status, exhausted)
+
+        failed = [task_id for task_id, result in results.items() if result is None]
+        if failed:
+            raise RuntimeError(f"Run incomplete, failed tasks: {', '.join(failed)} (see the report above)")
+        return {**results, "queue": by_status, "retries_exhausted": exhausted}
+
+    ingest_metadata() >> process_pdfs() >> prune_pdf_cache() >> report()
 
 
 arxiv_ingestion()
