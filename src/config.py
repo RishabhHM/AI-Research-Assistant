@@ -38,6 +38,7 @@ class PdfSettings(BaseModel):
     artifacts_path: Path | None = None  # Docling's model folder; None = download on first use (fine locally)
     max_attempts: int = Field(default=3, ge=1, description="Give up on a PDF after this many failed attempts")
     batch_size: int = Field(default=25, ge=1, description="PDFs parsed per scheduled run (~30-45 s each)")
+    cache_retention_days: int = Field(default=14, ge=1, description="Delete cached PDFs older than this")
 
 
 class Settings(DefaultSettings):

@@ -1,5 +1,6 @@
 import os
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 
@@ -32,3 +33,19 @@ class PdfCache:
             Path(tmp).unlink(missing_ok=True)
             raise
         return path
+
+    def prune(self, older_than: datetime) -> tuple[int, int]:
+        """Delete cached PDFs (and leftover .part files) last modified before `older_than`. Returns (files, bytes)."""
+        if not self._dir.exists():
+            return 0, 0
+        cutoff = older_than.timestamp()
+        files = freed = 0
+        for path in self._dir.iterdir():
+            if path.suffix not in {".pdf", ".part"} or not path.is_file():
+                continue
+            stat = path.stat()
+            if stat.st_mtime < cutoff:
+                path.unlink(missing_ok=True)
+                files += 1
+                freed += stat.st_size
+        return files, freed

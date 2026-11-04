@@ -77,7 +77,19 @@ def arxiv_ingestion():
             database.teardown()
         return asdict(report)
 
-    ingest_metadata() >> process_pdfs()
+    @task(trigger_rule="all_done")  # clean up even if processing failed
+    def prune_pdf_cache() -> dict:
+        from datetime import UTC
+
+        from src.config import get_settings
+        from src.services.pdf_cache import PdfCache
+
+        settings = get_settings()
+        cutoff = datetime.now(UTC) - timedelta(days=settings.pdf.cache_retention_days)
+        files, freed = PdfCache(settings.pdf.cache_dir).prune(cutoff)
+        return {"files_deleted": files, "mb_freed": round(freed / 1_000_000, 1)}
+
+    ingest_metadata() >> process_pdfs() >> prune_pdf_cache()
 
 
 arxiv_ingestion()
