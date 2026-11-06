@@ -2,7 +2,7 @@ from uuid import UUID
 
 from sqlalchemy import case, func, select, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, undefer
 from src.models.paper import Paper, PdfStatus
 from src.schemas.paper import PaperCreate
 
@@ -22,11 +22,16 @@ class PaperRepository:
     def get_by_id(self, paper_id: UUID) -> Paper | None:
         return self.session.get(Paper, paper_id)
 
-    def get_by_arxiv_id(self, arxiv_id: str) -> Paper | None:
-        return self.session.scalar(select(Paper).where(Paper.arxiv_id == arxiv_id))
+    def get_by_arxiv_id(self, arxiv_id: str, with_sections: bool = False) -> Paper | None:
+        stmt = select(Paper).where(Paper.arxiv_id == arxiv_id)
+        if with_sections:
+            stmt = stmt.options(undefer(Paper.sections))  # load the deferred column in the same query
+        return self.session.scalar(stmt)
 
-    def get_all(self, limit: int = 100, offset: int = 0) -> list[Paper]:
+    def get_all(self, limit: int = 100, offset: int = 0, pdf_status: PdfStatus | None = None) -> list[Paper]:
         stmt = select(Paper).order_by(Paper.published_date.desc()).limit(limit).offset(offset)
+        if pdf_status is not None:
+            stmt = stmt.where(Paper.pdf_status == pdf_status)
         return list(self.session.scalars(stmt))
 
     def create(self, data: PaperCreate) -> Paper:
@@ -111,3 +116,12 @@ class PaperRepository:
             .where(Paper.pdf_status == PdfStatus.failed, Paper.pdf_attempts >= max_attempts)
         )
         return self.session.scalar(stmt) or 0
+
+    def stats(self, max_attempts: int) -> dict:
+        total, latest = self.session.execute(select(func.count(), func.max(Paper.published_date)).select_from(Paper)).one()
+        return {
+            "total_papers": total,
+            "by_status": self.pdf_status_counts(),
+            "retries_exhausted": self.count_retries_exhausted(max_attempts),
+            "latest_published_date": latest,
+        }
