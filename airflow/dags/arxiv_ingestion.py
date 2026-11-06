@@ -45,6 +45,7 @@ def arxiv_ingestion():
 
         database = Database(settings)
         database.startup()
+        assert database.engine is not None  # set by startup(); narrows Engine | None for mypy
         create_tables(database.engine)
         try:
             with ArxivClient(settings.arxiv) as client:

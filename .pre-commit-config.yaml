@@ -1,18 +1,21 @@
+# Local hooks run the project's own tools (uv run), so they use the same versions
+# and config (pyproject.toml) as `make lint` and `make format`.
 repos:
-- repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: v0.16.9
-  hooks:
-    - id: ruff-check
-      args: [
-        "--select=I",
-        "--fix"
-      ]
-    - id: ruff-format
-- repo: https://github.com/pre-commit/mirrors-mypy
-  rev: 'v2.3.1'
-  hooks:
-  -   id: mypy
-      args: [
-        --ignore-missing-imports,
-        --disable-error-code=import-untyped
-      ] 
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types: [python]
+      - id: mypy
+        name: mypy
+        entry: uv run mypy src/ airflow/dags/ scripts/
+        language: system
+        types: [python]
+        pass_filenames: false # type errors cross files, so always check everything

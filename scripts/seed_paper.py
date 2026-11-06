@@ -10,6 +10,7 @@ from src.schemas.paper import PaperCreate
 def main() -> None:
     database = Database(get_settings())
     database.startup()
+    assert database.engine is not None  # set by startup(); narrows Engine | None for mypy
     create_tables(database.engine)
     try:
         with database.get_session() as session:
