@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from src.config import get_settings
 from src.db.database import Database
 from src.models import create_tables
-from src.routers import ask, papers, ping
+from src.routers import ask, health, papers
 from src.services.ollama.client import OllamaClient
 from src.services.opensearch.client import OpenSearchClient
 
@@ -46,6 +46,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.include_router(ping.router, prefix="/api/v1")
+app.include_router(health.router, prefix="/api/v1")
 app.include_router(papers.router, prefix="/api/v1")
 app.include_router(ask.router, prefix="/api/v1")
