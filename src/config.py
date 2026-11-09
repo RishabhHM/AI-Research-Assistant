@@ -41,6 +41,14 @@ class PdfSettings(BaseModel):
     cache_retention_days: int = Field(default=14, ge=1, description="Delete cached PDFs older than this")
 
 
+class OpenSearchSettings(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    host: str = "http://localhost:9200"
+    index_alias: str = Field(default="arxiv-papers", description="Stable name the app reads and writes through")
+    timeout_seconds: float = Field(default=30.0, gt=0)
+
+
 class Settings(DefaultSettings):
     """
     Defining Application Settings
@@ -57,8 +65,8 @@ class Settings(DefaultSettings):
     postgres_pool_size: int = Field(default=20, description="Database connection pool size")
     postgres_max_overflow: int = Field(default=0, description="Maximum pool overflow")
 
-    # OpenSearch configuration
-    opensearch_host: str = "http://localhost:9200"
+    # OpenSearch (search index)
+    opensearch: OpenSearchSettings = Field(default_factory=OpenSearchSettings)
 
     # Ollama configuration
     ollama_host: str = "http://localhost:11434"

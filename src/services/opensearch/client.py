@@ -12,7 +12,7 @@ class OpenSearchClient:
     """
 
     def __init__(self, settings: Settings):
-        self._client = OpenSearch(hosts=[settings.opensearch_host], timeout=30)
+        self._client = OpenSearch(hosts=[settings.opensearch.host], timeout=settings.opensearch.timeout_seconds)
 
     def close(self) -> None:
         self._client.close()

@@ -12,7 +12,7 @@ services:
       # Inside Docker, "localhost" is the container itself, so reach Postgres by its service name
       - POSTGRES_DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - OLLAMA_HOST=http://ollama:11434
-      - OPENSEARCH_HOST=http://opensearch:9200
+      - OPENSEARCH__HOST=http://opensearch:9200
     depends_on:
       postgres:
         condition: service_healthy
@@ -122,7 +122,7 @@ services:
       - PYTHONPATH=/opt/airflow
       # Your app's settings, pointed at service names, as for the api service
       - POSTGRES_DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      - OPENSEARCH_HOST=http://opensearch:9200
+      - OPENSEARCH__HOST=http://opensearch:9200
       - OLLAMA_HOST=http://ollama:11434
       - PDF__CACHE_DIR=/opt/airflow/data/pdfs
       - HF_HUB_OFFLINE=1   # fail loudly if Docling ever tries to download a model at runtime
