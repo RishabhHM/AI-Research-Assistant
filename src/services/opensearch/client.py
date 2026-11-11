@@ -1,6 +1,7 @@
 import logging
+from typing import Any
 
-from opensearchpy import OpenSearch
+from opensearchpy import OpenSearch, helpers
 from opensearchpy.exceptions import RequestError
 from src.config import Settings
 from src.services.opensearch.index import PAPERS_INDEX_BODY, versioned_name
@@ -38,3 +39,20 @@ class OpenSearchClient:
             raise
         logger.info("Created index %s behind alias %s", versioned_name(self.alias), self.alias)
         return True
+
+    def bulk_index(self, documents: list[dict[str, Any]]) -> tuple[set[str], dict[str, str]]:
+        """Index documents by arxiv_id (re-indexing overwrites). Returns (indexed ids, {failed id: reason})."""
+        actions = ({"_index": self.alias, "_id": doc["arxiv_id"], "_source": doc} for doc in documents)
+        # raise_on_error=False: a bad document is reported and the rest still go in. Connection errors still raise.
+        _, errors = helpers.bulk(self._client, actions, raise_on_error=False)
+        failed: dict[str, str] = {}
+        for item in errors:
+            info = item.get("index", {})
+            error = info.get("error", {})
+            failed[str(info.get("_id"))] = f"{error.get('type')}: {error.get('reason')}"
+        indexed = {doc["arxiv_id"] for doc in documents} - failed.keys()
+        return indexed, failed
+
+    def refresh(self) -> None:
+        """Make everything indexed so far searchable now, instead of at the next refresh (every 1 s by default)."""
+        self._client.indices.refresh(index=self.alias)
