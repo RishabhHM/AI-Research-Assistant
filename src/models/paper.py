@@ -35,3 +35,6 @@ class Paper(TimestampMixin, Base):
     pdf_processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     parser_version: Mapped[str | None] = mapped_column(String)
     sections: Mapped[list[dict] | None] = mapped_column(JSONB, deferred=True)
+
+    # Search index sync: the updated_at of the version now in OpenSearch (NULL = never indexed).
+    indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
