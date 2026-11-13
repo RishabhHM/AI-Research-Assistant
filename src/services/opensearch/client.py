@@ -40,9 +40,13 @@ class OpenSearchClient:
         logger.info("Created index %s behind alias %s", versioned_name(self.alias), self.alias)
         return True
 
-    def bulk_index(self, documents: list[dict[str, Any]]) -> tuple[set[str], dict[str, str]]:
-        """Index documents by arxiv_id (re-indexing overwrites). Returns (indexed ids, {failed id: reason})."""
-        actions = ({"_index": self.alias, "_id": doc["arxiv_id"], "_source": doc} for doc in documents)
+    def bulk_index(self, documents: list[dict[str, Any]], index: str | None = None) -> tuple[set[str], dict[str, str]]:
+        """
+        Index documents by arxiv_id (re-indexing overwrites). Returns (indexed ids, {failed id: reason}).
+
+        Writes through the alias unless `index` names a specific index (a rebuild fills its new index directly).
+        """
+        actions = ({"_index": index or self.alias, "_id": doc["arxiv_id"], "_source": doc} for doc in documents)
         # raise_on_error=False: a bad document is reported and the rest still go in. Connection errors still raise.
         _, errors = helpers.bulk(self._client, actions, raise_on_error=False)
         failed: dict[str, str] = {}
@@ -53,6 +57,24 @@ class OpenSearchClient:
         indexed = {doc["arxiv_id"] for doc in documents} - failed.keys()
         return indexed, failed
 
-    def refresh(self) -> None:
+    def refresh(self, index: str | None = None) -> None:
         """Make everything indexed so far searchable now, instead of at the next refresh (every 1 s by default)."""
-        self._client.indices.refresh(index=self.alias)
+        self._client.indices.refresh(index=index or self.alias)
+
+    def create_index(self, name: str) -> None:
+        """Create an index with the current mapping and no alias (a rebuild points the alias at it when it is full)."""
+        self._client.indices.create(index=name, body=PAPERS_INDEX_BODY)
+
+    def delete_index(self, name: str) -> None:
+        self._client.indices.delete(index=name)
+
+    def point_alias_to(self, index: str) -> list[str]:
+        """Move the alias to `index` in one atomic call. Returns the indices it pointed to before."""
+        old = list(self._client.indices.get_alias(name=self.alias)) if self._client.indices.exists_alias(name=self.alias) else []
+        actions = [{"remove": {"index": name, "alias": self.alias}} for name in old]
+        actions.append({"add": {"index": index, "alias": self.alias}})
+        self._client.indices.update_aliases(body={"actions": actions})  # readers see the old index or the new one, never neither
+        return old
+
+    def count(self, index: str | None = None) -> int:
+        return self._client.count(index=index or self.alias)["count"]

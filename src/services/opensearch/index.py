@@ -1,5 +1,6 @@
 """The papers index: its mapping and versioned name. A mapping change means a new version (see scripts/reindex.py)."""
 
+from datetime import UTC, datetime
 from typing import Any
 
 PAPERS_INDEX_VERSION = 1
@@ -26,3 +27,8 @@ PAPERS_INDEX_BODY: dict[str, Any] = {
 
 def versioned_name(alias: str, version: int = PAPERS_INDEX_VERSION) -> str:
     return f"{alias}-v{version}"
+
+
+def new_index_name(alias: str) -> str:
+    """A fresh index name for a rebuild: the mapping version plus a timestamp, so the same version can be rebuilt."""
+    return f"{versioned_name(alias)}-{datetime.now(UTC):%Y%m%d-%H%M%S}"

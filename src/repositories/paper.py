@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import cast
 from uuid import UUID
 
@@ -99,6 +100,24 @@ class PaperRepository:
         """Papers whose search document is missing or stale: never indexed, or changed since. Oldest change first."""
         stmt = select(Paper).where(_needs_indexing()).order_by(Paper.updated_at).limit(limit)
         return list(self.session.scalars(stmt))
+
+    def get_papers_page(self, after_arxiv_id: str | None, limit: int) -> list[Paper]:
+        """All papers in arxiv_id order, one page at a time. Keyset paging: stable and fast, unlike OFFSET."""
+        stmt = select(Paper).order_by(Paper.arxiv_id).limit(limit)
+        if after_arxiv_id is not None:
+            stmt = stmt.where(Paper.arxiv_id > after_arxiv_id)
+        return list(self.session.scalars(stmt))
+
+    def database_now(self) -> datetime:
+        """The database's clock, which updated_at also uses (the app's clock may differ)."""
+        return self.session.execute(select(func.now())).scalar_one()
+
+    def requeue_changed_since(self, since: datetime) -> int:
+        """Put papers changed at or after `since` back in the index queue. Returns how many."""
+        stmt = update(Paper).where(Paper.updated_at >= since).values(indexed_at=None, updated_at=Paper.updated_at)
+        result = self.session.connection().execute(stmt)
+        self.session.commit()
+        return result.rowcount
 
     def count_papers_to_index(self) -> int:
         return self.session.scalar(select(func.count()).select_from(Paper).where(_needs_indexing())) or 0
