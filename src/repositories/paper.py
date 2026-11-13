@@ -12,6 +12,11 @@ from src.schemas.paper import PaperCreate
 ARXIV_METADATA_COLUMNS = ("title", "authors", "abstract", "categories", "published_date", "pdf_url")
 
 
+def _needs_indexing():
+    """Never indexed, or changed since the version that is in the index."""
+    return or_(Paper.indexed_at.is_(None), Paper.indexed_at < Paper.updated_at)
+
+
 class PaperRepository:
     """
     All database access for papers. Endpoints and DAGs call this; they never write SQL themselves.
@@ -92,13 +97,11 @@ class PaperRepository:
 
     def get_papers_to_index(self, limit: int) -> list[Paper]:
         """Papers whose search document is missing or stale: never indexed, or changed since. Oldest change first."""
-        stmt = (
-            select(Paper)
-            .where(or_(Paper.indexed_at.is_(None), Paper.indexed_at < Paper.updated_at))
-            .order_by(Paper.updated_at)
-            .limit(limit)
-        )
+        stmt = select(Paper).where(_needs_indexing()).order_by(Paper.updated_at).limit(limit)
         return list(self.session.scalars(stmt))
+
+    def count_papers_to_index(self) -> int:
+        return self.session.scalar(select(func.count()).select_from(Paper).where(_needs_indexing())) or 0
 
     def mark_indexed(self, papers: list[Paper]) -> int:
         """

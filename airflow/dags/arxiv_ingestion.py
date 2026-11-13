@@ -11,7 +11,7 @@ from airflow.sdk import Param, dag, task
     max_active_runs=1,  # one run at a time: keeps the arXiv rate limit within one process
     dagrun_timeout=timedelta(hours=6),
     default_args={"retries": 2, "retry_delay": timedelta(minutes=30)},
-    tags=["stage2", "arxiv"],
+    tags=["arxiv", "search"],
     params={
         "target_date": Param(
             None,
@@ -53,6 +53,25 @@ def arxiv_ingestion():
         finally:
             database.teardown()
         return {"from": from_date.isoformat(), "to": to_date.isoformat(), "papers_saved": saved}
+
+    @task(trigger_rule="all_done", execution_timeout=timedelta(minutes=30))  # the queue doesn't depend on today's ingest
+    def index_papers() -> dict:
+        from src.config import get_settings
+        from src.db.database import Database
+        from src.services.indexing import index_pending_papers
+        from src.services.opensearch.client import OpenSearchClient
+
+        settings = get_settings()
+        database = Database(settings)
+        database.startup()
+        search = OpenSearchClient(settings)
+        try:
+            report = index_pending_papers(database, search, settings.opensearch.bulk_batch_size)
+        finally:
+            search.close()
+            database.teardown()
+        # Keep the XCom small: counts and a few examples, not every failure reason.
+        return {"indexed": report.indexed, "failed": len(report.failed), "failed_examples": dict(list(report.failed.items())[:5])}
 
     @task(execution_timeout=timedelta(hours=4))
     def process_pdfs() -> dict:
@@ -102,7 +121,10 @@ def arxiv_ingestion():
         log = logging.getLogger("arxiv_ingestion.report")
         ti = get_current_context()["ti"]
         # A task only returns a value if it succeeded, so None means it failed (or never ran).
-        results = {task_id: ti.xcom_pull(task_ids=task_id) for task_id in ("ingest_metadata", "process_pdfs", "prune_pdf_cache")}
+        results = {
+            task_id: ti.xcom_pull(task_ids=task_id)
+            for task_id in ("ingest_metadata", "index_papers", "process_pdfs", "prune_pdf_cache")
+        }
 
         settings = get_settings()
         database = Database(settings)
@@ -112,6 +134,7 @@ def arxiv_ingestion():
                 repo = PaperRepository(session)
                 by_status = repo.pdf_status_counts()
                 exhausted = repo.count_retries_exhausted(settings.pdf.max_attempts)
+                unindexed = repo.count_papers_to_index()
         finally:
             database.teardown()
 
@@ -120,6 +143,7 @@ def arxiv_ingestion():
         log.info(
             "Metadata: %s", f"{metadata['papers_saved']} papers, {metadata['from']} to {metadata['to']}" if metadata else "FAILED"
         )
+        log.info("Search index: %s; papers still waiting: %d", results["index_papers"] or "FAILED", unindexed)
         log.info("PDFs this run: %s", pdfs or "FAILED")
         log.info("Cache: %s", cache or "FAILED")
         log.info("Queue: %s; retries exhausted: %d", by_status, exhausted)
@@ -127,9 +151,13 @@ def arxiv_ingestion():
         failed = [task_id for task_id, result in results.items() if result is None]
         if failed:
             raise RuntimeError(f"Run incomplete, failed tasks: {', '.join(failed)} (see the report above)")
-        return {**results, "queue": by_status, "retries_exhausted": exhausted}
+        return {**results, "queue": by_status, "retries_exhausted": exhausted, "unindexed": unindexed}
 
-    ingest_metadata() >> process_pdfs() >> prune_pdf_cache() >> report()
+    metadata = ingest_metadata()
+    indexed = index_papers()
+    pdfs = process_pdfs()
+    metadata >> [indexed, pdfs]
+    [indexed, pdfs >> prune_pdf_cache()] >> report()
 
 
 arxiv_ingestion()
