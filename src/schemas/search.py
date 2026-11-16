@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -31,3 +31,21 @@ class SearchQuery(BaseModel):
         if self.published_from and self.published_to and self.published_from > self.published_to:
             raise ValueError("published_from must not be after published_to")
         return self
+
+
+class SearchHit(BaseModel):
+    arxiv_id: str
+    title: str
+    authors: list[str]
+    abstract: str
+    categories: list[str]
+    published_date: datetime
+    pdf_url: str
+    score: float
+    title_highlight: str | None = None  # the title with matches in <mark>, if the title matched
+    abstract_highlights: list[str] = Field(default_factory=list)  # up to 2 fragments where the abstract matched
+
+
+class SearchResults(BaseModel):
+    total: int
+    hits: list[SearchHit]

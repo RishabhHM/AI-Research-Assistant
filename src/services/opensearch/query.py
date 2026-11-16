@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from src.schemas.search import SearchQuery
+from src.schemas.search import SearchHit, SearchQuery, SearchResults
 
 # Where the words are searched, and how much each field counts. Starting guesses; Step 11 measures them.
 SEARCH_FIELDS = ["title^3", "abstract^2", "authors"]
@@ -54,3 +54,19 @@ def _filters(query: SearchQuery) -> list[dict[str, Any]]:
             bounds["lte"] = query.published_to.isoformat()  # OpenSearch rounds a date-only upper bound to the end of that day
         filters.append({"range": {"published_date": bounds}})
     return filters
+
+
+def parse_search_response(response: dict[str, Any]) -> SearchResults:
+    """Turn OpenSearch's response into typed results."""
+    hits = []
+    for raw in response["hits"]["hits"]:
+        highlight = raw.get("highlight", {})  # a field is missing when it didn't match (e.g. an authors-only match)
+        hits.append(
+            SearchHit(
+                **raw["_source"],
+                score=raw["_score"],  # present even when sorting by date, because _score is the tie-breaker
+                title_highlight=next(iter(highlight.get("title", [])), None),
+                abstract_highlights=highlight.get("abstract", []),
+            )
+        )
+    return SearchResults(total=response["hits"]["total"]["value"], hits=hits)

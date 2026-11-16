@@ -1,9 +1,9 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 from pydantic import ValidationError
 from src.schemas.search import SearchQuery
-from src.services.opensearch.query import build_search_body
+from src.services.opensearch.query import build_search_body, parse_search_response
 
 
 def test_relevance_search_matches_text_in_weighted_fields_and_sorts_by_score():
@@ -54,3 +54,48 @@ def test_paging_maps_to_from_and_size():
 def test_invalid_requests_are_rejected(kwargs):
     with pytest.raises(ValidationError):
         SearchQuery(**kwargs)
+
+
+def _raw_hit(arxiv_id: str, highlight: dict | None = None) -> dict:
+    """The shape OpenSearch really returns (trimmed)."""
+    hit = {
+        "_id": arxiv_id,
+        "_score": 12.5,
+        "_source": {
+            "arxiv_id": arxiv_id,
+            "title": "Graph Neural Networks",
+            "authors": ["Ada Lovelace"],
+            "abstract": "We study graphs.",
+            "categories": ["cs.LG"],
+            "published_date": "2026-09-04T23:53:21+00:00",
+            "pdf_url": f"https://arxiv.org/pdf/{arxiv_id}v1",
+        },
+    }
+    if highlight is not None:
+        hit["highlight"] = highlight
+    return hit
+
+
+def test_parse_search_response_maps_hits_scores_and_highlights():
+    response = {
+        "hits": {
+            "total": {"value": 2, "relation": "eq"},
+            "hits": [
+                _raw_hit(
+                    "2609.00001", {"title": ["<mark>Graph</mark> Neural Networks"], "abstract": ["We study <mark>graphs</mark>."]}
+                ),
+                _raw_hit("2609.00002"),  # matched only on authors: no highlight at all
+            ],
+        }
+    }
+
+    results = parse_search_response(response)
+
+    assert results.total == 2
+    first, second = results.hits
+    assert first.title_highlight == "<mark>Graph</mark> Neural Networks"
+    assert first.abstract_highlights == ["We study <mark>graphs</mark>."]
+    assert first.published_date == datetime(2026, 9, 4, 23, 53, 21, tzinfo=UTC)
+    assert first.score == 12.5
+    assert second.title_highlight is None
+    assert second.abstract_highlights == []

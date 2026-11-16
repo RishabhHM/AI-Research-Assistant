@@ -4,7 +4,9 @@ from typing import Any
 from opensearchpy import OpenSearch, helpers
 from opensearchpy.exceptions import RequestError
 from src.config import Settings
+from src.schemas.search import SearchQuery, SearchResults
 from src.services.opensearch.index import PAPERS_INDEX_BODY, versioned_name
+from src.services.opensearch.query import build_search_body, parse_search_response
 
 logger = logging.getLogger(__name__)
 
@@ -78,3 +80,7 @@ class OpenSearchClient:
 
     def count(self, index: str | None = None) -> int:
         return self._client.count(index=index or self.alias)["count"]
+
+    def search(self, query: SearchQuery) -> SearchResults:
+        """Search through the alias. Raises if OpenSearch is unreachable or the index doesn't exist yet."""
+        return parse_search_response(self._client.search(index=self.alias, body=build_search_body(query)))
