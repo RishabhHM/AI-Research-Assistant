@@ -1,0 +1,217 @@
+{
+  "corpus": "cs.AI papers published 2026-09-01 to 2026-09-04 (803 papers). Judgments are only valid for this corpus.",
+  "judged_by": "Claude (AI), against each query's written need, title and abstract only, without seeing which variant returned a paper. Not human judgements.",
+  "queries": [
+    {
+      "q": "retrieval augmented generation",
+      "need": "Methods, systems or evaluations of retrieval-augmented generation (RAG).",
+      "judgments": {
+        "2609.00513": true,
+        "2609.05760": true,
+        "2609.00543": true,
+        "2609.01316": false,
+        "2609.03874": true,
+        "2609.02366": true,
+        "2609.02129": false
+      }
+    },
+    {
+      "q": "RAG",
+      "need": "Same need as 'retrieval augmented generation', asked with the acronym.",
+      "judgments": {
+        "2609.00513": true,
+        "2609.04981": true,
+        "2609.02685": false,
+        "2609.05760": true,
+        "2609.05339": false,
+        "2609.01351": false,
+        "2609.02101": false
+      }
+    },
+    {
+      "q": "LLM agents tool use",
+      "need": "LLM-based agents that call tools, APIs or functions.",
+      "judgments": {
+        "2609.01736": true,
+        "2609.04773": true,
+        "2609.03236": true,
+        "2609.22218": true,
+        "2609.00823": true,
+        "2609.05587": true,
+        "2609.02094": false,
+        "2609.05576": true
+      }
+    },
+    {
+      "q": "multi-agent reinforcement learning",
+      "need": "Reinforcement learning with several interacting agents (MARL), not single-agent RL.",
+      "judgments": {
+        "2609.03667": true,
+        "2609.04518": false,
+        "2609.00859": false,
+        "2609.01597": false,
+        "2609.01058": false,
+        "2609.00813": false,
+        "2609.03960": false
+      }
+    },
+    {
+      "q": "graph neural networks",
+      "need": "Graph neural network models or their applications.",
+      "judgments": {
+        "2609.02996": true,
+        "2609.03594": true,
+        "2609.05698": false,
+        "2609.01015": false,
+        "2609.01550": false,
+        "2609.03503": true,
+        "2609.04779": true,
+        "2609.04693": true
+      }
+    },
+    {
+      "q": "fine-tuning",
+      "need": "Methods for, or analysis of, fine-tuning pretrained models.",
+      "judgments": {
+        "2609.05727": true,
+        "2609.01455": true,
+        "2609.02282": true,
+        "2609.04489": true,
+        "2609.04485": true,
+        "2609.00632": true
+      }
+    },
+    {
+      "q": "chain-of-thought reasoning",
+      "need": "Chain-of-thought prompting or step-by-step reasoning traces in language models.",
+      "judgments": {
+        "2609.04947": true,
+        "2609.01117": true,
+        "2609.03633": true,
+        "2609.01588": false,
+        "2609.04842": false,
+        "2610.00047": true,
+        "2609.03860": false,
+        "2610.00074": false,
+        "2609.05090": true,
+        "2609.05088": false
+      }
+    },
+    {
+      "q": "hallucination detection",
+      "need": "Detecting or measuring hallucinations in model outputs.",
+      "judgments": {
+        "2609.05025": true,
+        "2609.03580": true,
+        "2609.04806": true,
+        "2609.02679": true,
+        "2609.04561": false,
+        "2609.01352": true
+      }
+    },
+    {
+      "q": "code generation benchmark",
+      "need": "Benchmarks or evaluations of code generation.",
+      "judgments": {
+        "2609.00776": false,
+        "2609.00568": false,
+        "2609.01601": false,
+        "2609.02272": false,
+        "2609.01106": true,
+        "2609.05760": false,
+        "2609.03702": false,
+        "2609.22241": false,
+        "2609.01865": false,
+        "2609.01535": false
+      }
+    },
+    {
+      "q": "medical image segmentation",
+      "need": "Segmenting medical images (CT, MRI, X-ray, pathology, ...).",
+      "judgments": {
+        "2609.01310": true,
+        "2609.02247": true,
+        "2609.02663": true,
+        "2609.03535": true,
+        "2609.02004": true
+      }
+    },
+    {
+      "q": "BERT",
+      "need": "Papers that use or study BERT (or BERT-style encoders). BART, GPT etc. are not BERT.",
+      "judgments": {
+        "2609.03721": false,
+        "2609.04108": false,
+        "2609.00854": false,
+        "2612.25399": false,
+        "2609.04582": false,
+        "2609.05527": false
+      }
+    },
+    {
+      "q": "federated learning privacy",
+      "need": "Privacy in federated learning.",
+      "judgments": {
+        "2609.02967": true,
+        "2609.02947": true,
+        "2609.03420": true,
+        "2609.05403": false,
+        "2609.03800": true,
+        "2609.01495": false,
+        "2609.02101": false
+      }
+    },
+    {
+      "q": "time series forecasting",
+      "need": "Forecasting methods for time series.",
+      "judgments": {
+        "2609.03937": true,
+        "2609.05235": true,
+        "2609.04842": false,
+        "2609.02203": false,
+        "2609.04804": false,
+        "2609.04864": true,
+        "2609.05150": false,
+        "2609.01729": false
+      }
+    },
+    {
+      "q": "prompt injection jailbreak",
+      "need": "Prompt injection or jailbreak attacks on LLMs, or defences against them.",
+      "judgments": {
+        "2609.01046": true,
+        "2609.04533": true,
+        "2609.04495": true,
+        "2609.05535": true,
+        "2609.03693": true,
+        "2609.01168": false
+      }
+    },
+    {
+      "q": "mixture of experts",
+      "need": "Mixture-of-experts architectures, routing or training.",
+      "judgments": {
+        "2609.04575": true,
+        "2609.02293": true,
+        "2609.02404": true,
+        "2609.04453": true,
+        "2609.00575": true
+      }
+    },
+    {
+      "q": "speech recognition",
+      "need": "Automatic speech recognition (speech to text).",
+      "judgments": {
+        "2609.04561": true,
+        "2609.03622": false,
+        "2609.04690": false,
+        "2609.03940": false,
+        "2609.01277": false,
+        "2609.05662": false,
+        "2609.03502": false,
+        "2609.04948": false,
+        "2609.01120": false
+      }
+    }
+  ]
+}
