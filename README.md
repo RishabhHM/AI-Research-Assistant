@@ -12,11 +12,11 @@ Hundreds of new AI papers land on arXiv every week. Keyword search misses papers
 
 | Component | Role |
 |---|---|
-| **FastAPI** | API server (`/health`, `/papers`, `/papers/stats`, `/ask`) |
+| **FastAPI** | API server (`/health`, `/papers`, `/papers/stats`, `/search`, `/ask`) |
 | **PostgreSQL** | Papers and their parsed content; separate database for Airflow |
 | **Apache Airflow 3** | Daily ingestion pipeline (DAG) |
 | **Docling** | PDF parsing into sections and tables (runs in Airflow only) |
-| **OpenSearch** + Dashboards | Search engine (keyword + vector) |
+| **OpenSearch** + Dashboards | Keyword (BM25) search over papers; vectors come in Stage 4 |
 | **Ollama** | Local LLM (`llama3.2:1b`) |
 | **Docker Compose** | Runs all services locally |
 | **uv, ruff, mypy, pytest, pre-commit** | Tooling |
@@ -35,6 +35,8 @@ curl localhost:8000/api/v1/health                      # → "status": "ok"
 uv run python -m scripts.ingest_papers --from 2026-09-01                  # fetch one day of cs.AI metadata
 docker compose exec airflow airflow dags unpause arxiv_ingestion        # or run the daily pipeline
 curl localhost:8000/api/v1/papers/stats                                   # papers by PDF status
+curl 'localhost:8000/api/v1/search?q=retrieval+augmented+generation'     # keyword search with highlights
+uv run python -m scripts.reindex                                          # rebuild the search index (no downtime)
 ```
 
 The first `make build` takes a while: the Airflow image includes PyTorch and Docling's models (~7.5 GB). The API image stays small (~400 MB) because Docling isn't installed there.
@@ -53,9 +55,10 @@ Other commands: `make dev` (local API with reload), `make test`, `make lint`, `m
 |---|---|---|
 | **1** | Infrastructure: all services running, connected and health-checked | ✅ Done |
 | **2** | Data pipeline: daily arXiv ingestion and PDF parsing | ✅ Done |
-| **3** | Search over the ingested papers | ⏳ Next |
+| **3** | Keyword search: OpenSearch indexing and BM25 retrieval | ✅ Done |
+| **4** | Chunking and hybrid search (keyword + vectors) | ⏳ Next |
 
-Commit dates for Stage 2 follow a planned weekly schedule, so the history reads as the stage was built step by step.
+Commit dates for Stages 2 and 3 follow a planned weekly schedule, so the history reads as the stage was built step by step.
 
 ### Stage 1: Infrastructure
 
@@ -113,12 +116,39 @@ Tables are created at startup with SQLAlchemy's `create_all`. Everything in the 
 - PDFs are size-checked after download rather than streamed.
 - Papers whose headings Docling doesn't recognise come out as one large section; Stage 3's chunking will handle them.
 
+### Stage 3: Keyword Search
+
+The daily DAG copies new and changed papers into OpenSearch, and `GET /api/v1/search` ranks them with BM25.
+
+1. **Index design:** a strict mapping (English stemming for title and abstract, none for author names), a versioned index behind the alias `arxiv-papers`.
+2. **Sync:** Postgres stays the source of truth. An `indexed_at` column queues papers that are new or changed since they were indexed; each is marked with the version that was read, so a change during indexing is never lost.
+3. **Bulk indexing:** a bad document is recorded and the rest go in; one refresh per run.
+4. **DAG:** indexing branches off right after ingestion, so a PDF-parsing failure can't stop search from updating.
+5. **Rebuilds with no downtime:** `scripts/reindex.py` fills a new index from Postgres, checks the document count, then swaps the alias in one atomic call. A failed rebuild leaves the live index untouched.
+6. **Search API:** weighted fields (title over abstract over authors), category and date filters, sort by relevance or date, paging and highlights. Bad input is a 422; a missing index or unreachable OpenSearch is a 503.
+7. **Relevance check:** 16 judged queries, scored with precision@5 and MRR. Baseline **P@5 0.62, MRR 0.89**: the bar Stage 4 has to beat. Fuzzy matching and a heavier title boost were tested and rejected.
+
+### Key Learnings
+
+- **Keep one source of truth.** The search index is a copy that can always be rebuilt from Postgres, so it never holds data you can't recreate.
+- **A mapping is a schema you can't change in place.** Versioned indices behind an alias make a change a rebuild and a swap.
+- **Verify what landed, not what you sent,** before anything goes live. A count check is what makes the atomic swap safe.
+- **Check assumptions against the real system.** Analyzer output, bulk error formats and date-range rounding were all tested on OpenSearch before the code relied on them; one assumption turned out wrong.
+- **Measure relevance before tuning it.** The judged queries rejected fuzziness with numbers, and showed the limits of keyword search (acronyms, concepts) that vectors should fix.
+
+### Known Gaps
+
+- Every daily ingest marks the whole 5-day window as changed (even unchanged papers), so about 1,000 papers are re-indexed daily: seconds in bulk, but avoidable.
+- The relevance judgements were made by an AI model against written criteria, on 16 queries; more queries and human judgements would make small differences meaningful.
+- Search covers titles, abstracts and authors only; parsed PDF text arrives with chunking in Stage 4.
+
 ## Project Structure
 
 ```
 src/            API and pipeline code: config, db, models, schemas, repositories, services, routers
 airflow/        Airflow image and the arxiv_ingestion DAG
-scripts/        Developer utilities (seeding, ingesting a date range)
+scripts/        Developer utilities (seeding, ingesting a date range, rebuilding the index, the relevance check)
+eval/           Judged queries for the search relevance check
 tests/          pytest tests
 compose.yaml    All services
 ```
