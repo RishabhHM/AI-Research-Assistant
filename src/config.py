@@ -1,7 +1,8 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -39,6 +40,20 @@ class PdfSettings(BaseModel):
     max_attempts: int = Field(default=3, ge=1, description="Give up on a PDF after this many failed attempts")
     batch_size: int = Field(default=25, ge=1, description="PDFs parsed per scheduled run (~30-45 s each)")
     cache_retention_days: int = Field(default=14, ge=1, description="Delete cached PDFs older than this")
+
+
+class ChunkSettings(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    target_words: int = Field(default=400, ge=50, description="Words per chunk when a long section is split")
+    overlap_words: int = Field(default=50, ge=0, description="Words shared by consecutive chunks of a split section")
+    min_words: int = Field(default=80, ge=1, description="Smaller sections are merged into the next one")
+
+    @model_validator(mode="after")
+    def overlap_below_target(self) -> Self:
+        if self.overlap_words >= self.target_words:
+            raise ValueError("overlap_words must be smaller than target_words")
+        return self
 
 
 class OpenSearchSettings(BaseModel):
@@ -81,6 +96,9 @@ class Settings(DefaultSettings):
 
     # PDF download and cache
     pdf: PdfSettings = Field(default_factory=PdfSettings)
+
+    # Splitting papers into chunks for search
+    chunk: ChunkSettings = Field(default_factory=ChunkSettings)
 
     @field_validator("ollama_models", mode="before")
     @classmethod
