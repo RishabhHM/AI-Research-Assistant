@@ -56,6 +56,17 @@ class ChunkSettings(BaseModel):
         return self
 
 
+class EmbeddingSettings(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    model: str = "nomic-embed-text"
+    dimension: int = Field(default=768, ge=1, description="Must match the model and the index mapping")
+    document_prefix: str = "search_document: "  # nomic-embed-text is trained with these task prefixes
+    query_prefix: str = "search_query: "
+    batch_size: int = Field(default=32, ge=1, le=256, description="Texts per request to Ollama")
+    timeout_seconds: float = Field(default=120.0, gt=0)
+
+
 class OpenSearchSettings(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -99,6 +110,9 @@ class Settings(DefaultSettings):
 
     # Splitting papers into chunks for search
     chunk: ChunkSettings = Field(default_factory=ChunkSettings)
+
+    # Embeddings (served by the same Ollama as the LLM)
+    embedding: EmbeddingSettings = Field(default_factory=EmbeddingSettings)
 
     @field_validator("ollama_models", mode="before")
     @classmethod

@@ -29,6 +29,7 @@ Requires Docker and [uv](https://docs.astral.sh/uv/).
 cp .env.example .env                                   # fill in credentials
 make build                                             # build and start all services
 docker compose exec ollama ollama pull llama3.2:1b    # one-time model download
+docker compose exec ollama ollama pull nomic-embed-text # one-time embedding model download
 uv run python -m scripts.seed_paper                    # add a sample paper
 curl localhost:8000/api/v1/health                      # → "status": "ok"
 

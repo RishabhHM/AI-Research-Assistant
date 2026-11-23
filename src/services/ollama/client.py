@@ -14,6 +14,7 @@ class OllamaClient:
 
     def __init__(self, settings: Settings):
         self.default_model = settings.ollama_default_model
+        self.embedding_model = settings.embedding.model
         self._client = httpx.AsyncClient(base_url=settings.ollama_host, timeout=settings.ollama_timeout)
 
     async def close(self) -> None:

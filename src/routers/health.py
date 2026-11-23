@@ -29,14 +29,20 @@ def _check_database(database: Database) -> ServiceStatus:
         return ServiceStatus(status="unhealthy", message=str(e))
 
 
+def _pulled(model: str, available: list[str]) -> bool:
+    """Ollama lists 'nomic-embed-text' as 'nomic-embed-text:latest'."""
+    return model in available or f"{model}:latest" in available
+
+
 async def _check_ollama(ollama: OllamaClient) -> ServiceStatus:
     try:
         models = await ollama.list_models(timeout=5.0)
     except Exception as e:
         return ServiceStatus(status="unhealthy", message=f"Unreachable: {e}")
-    if ollama.default_model not in models:
-        return ServiceStatus(status="unhealthy", message=f"Model '{ollama.default_model}' not pulled")
-    return ServiceStatus(status="healthy", message=f"Model '{ollama.default_model}' available")
+    missing = [m for m in (ollama.default_model, ollama.embedding_model) if not _pulled(m, models)]
+    if missing:
+        return ServiceStatus(status="unhealthy", message=f"Not pulled: {', '.join(missing)}")
+    return ServiceStatus(status="healthy", message=f"Models available: {ollama.default_model}, {ollama.embedding_model}")
 
 
 def _check_opensearch(opensearch: OpenSearchClient) -> ServiceStatus:
