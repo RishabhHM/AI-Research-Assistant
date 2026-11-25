@@ -8,7 +8,6 @@ from src.db.database import Database
 from src.models.paper import Paper
 from src.repositories.paper import PaperRepository
 from src.services.opensearch.client import OpenSearchClient
-from src.services.opensearch.index import new_index_name
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +80,7 @@ def rebuild_index(database: Database, search: OpenSearchClient, batch_size: int,
     with database.get_session() as session:
         started = PaperRepository(session).database_now()
 
-    new_index = new_index_name(search.alias)
+    new_index = search.papers.new_index_name()
     search.create_index(new_index)
     copied = 0
     try:
