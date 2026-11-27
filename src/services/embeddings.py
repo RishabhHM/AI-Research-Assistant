@@ -28,6 +28,11 @@ class EmbeddingClient:
     def close(self) -> None:
         self._client.close()
 
+    @property
+    def batch_size(self) -> int:
+        """Texts per request to Ollama."""
+        return self._settings.batch_size
+
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         size = self._settings.batch_size
         vectors: list[list[float]] = []

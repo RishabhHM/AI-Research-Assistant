@@ -80,6 +80,8 @@ def arxiv_ingestion():
             "chunks": report.chunks,
             "failed": len(report.failed),
             "failed_examples": dict(list(report.failed.items())[:5]),
+            "rejected": len(report.rejected),  # the model refused their text; they stay queued
+            "rejected_examples": dict(list(report.rejected.items())[:5]),
         }
 
     @task(execution_timeout=timedelta(hours=4))

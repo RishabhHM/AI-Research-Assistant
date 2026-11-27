@@ -5,7 +5,14 @@ from src.config import ChunkSettings, EmbeddingSettings, Settings
 from src.models.paper import Paper
 from src.services.chunking import Chunk
 from src.services.embeddings import EmbeddingError, EmbeddingUnavailable
-from src.services.indexing import PaperIndexer, chunk_to_document, paper_to_document, rebuild_index
+from src.services.indexing import (
+    PaperIndexer,
+    WriteResult,
+    chunk_to_document,
+    index_pending_papers,
+    paper_to_document,
+    rebuild_index,
+)
 from src.services.opensearch.client import OpenSearchClient
 from src.services.opensearch.index import PAPERS_INDEX_BODY, chunks_index_body
 
@@ -33,7 +40,7 @@ def test_chunk_document_has_exactly_the_mapped_fields():
     assert document["chunk_id"] == "2409.00001-0"
 
 
-def fake_embedder(mocker, reject: str | None = None):
+def fake_embedder(mocker, reject: str | None = None, batch_size: int = 32):
     """Rejects any request containing `reject`, like Ollama rejecting a chunk too long for the model."""
 
     def embed(texts):
@@ -41,7 +48,7 @@ def fake_embedder(mocker, reject: str | None = None):
             raise EmbeddingError("Ollama rejected the request (400): input length exceeds maximum context length")
         return [[0.0] * 768 for _ in texts]
 
-    return mocker.Mock(embed_documents=mocker.Mock(side_effect=embed))
+    return mocker.Mock(embed_documents=mocker.Mock(side_effect=embed), batch_size=batch_size)
 
 
 def fake_search(mocker):
@@ -55,16 +62,29 @@ def test_a_rejected_paper_fails_alone(mocker):
     indexer = PaperIndexer(search, fake_embedder(mocker, reject="TOO LONG"), ChunkSettings())
     papers = [make_paper("2409.00001"), make_paper("2409.00002", abstract="TOO LONG")]
 
-    indexed, failed, chunks = indexer.write(papers)
+    result = indexer.write(papers)
 
-    assert indexed == {"2409.00001"}
-    assert set(failed) == {"2409.00002"} and failed["2409.00002"].startswith("embedding:")
-    assert chunks == 1
+    assert result.indexed == {"2409.00001"}
+    assert result.failed == {}
+    assert set(result.rejected) == {"2409.00002"} and result.rejected["2409.00002"].startswith("embedding:")
+    assert result.chunks == 1
     search.delete_stale_chunks.assert_called_once_with({"2409.00001": 1}, index=None)
 
 
+def test_groups_that_succeeded_are_not_embedded_again(mocker):
+    embedder = fake_embedder(mocker, reject="TOO LONG", batch_size=2)
+    indexer = PaperIndexer(fake_search(mocker), embedder, ChunkSettings())
+    papers = [make_paper("2409.00001"), make_paper("2409.00002"), make_paper("2409.00003", abstract="TOO LONG")]
+
+    result = indexer.write(papers)
+
+    assert result.indexed == {"2409.00001", "2409.00002"}
+    assert set(result.rejected) == {"2409.00003"}
+    assert embedder.embed_documents.call_count == 2  # one group of two, then the bad paper alone: nothing redone
+
+
 def test_unreachable_ollama_stops_the_run(mocker):
-    embedder = mocker.Mock(embed_documents=mocker.Mock(side_effect=EmbeddingUnavailable("Ollama unreachable")))
+    embedder = mocker.Mock(embed_documents=mocker.Mock(side_effect=EmbeddingUnavailable("Ollama unreachable")), batch_size=32)
     indexer = PaperIndexer(fake_search(mocker), embedder, ChunkSettings())
 
     with pytest.raises(EmbeddingUnavailable):
@@ -81,10 +101,23 @@ def test_a_failed_chunk_fails_its_paper(mocker):
     )
     indexer = PaperIndexer(search, fake_embedder(mocker), ChunkSettings())
 
-    indexed, failed, _ = indexer.write([make_paper()])
+    result = indexer.write([make_paper()])
 
-    assert indexed == set()
-    assert failed == {"2409.00001": "chunk 2409.00001-0: mapper_parsing_exception: bad"}
+    assert result.indexed == set()
+    assert result.failed == {"2409.00001": "chunk 2409.00001-0: mapper_parsing_exception: bad"}
+
+
+def test_a_lone_rejected_paper_does_not_fail_the_run(mocker):
+    # Step 5: the only paper left in the queue was one the model rejects; the run raised "none could be indexed".
+    repo = mocker.patch("src.services.indexing.PaperRepository").return_value
+    repo.get_papers_to_index.return_value = [make_paper()]
+    repo.mark_indexed.return_value = 0
+    indexer = mocker.Mock()
+    indexer.write.return_value = WriteResult(indexed=set(), failed={}, rejected={"2409.00001": "embedding: too long"}, chunks=0)
+
+    report = index_pending_papers(mocker.MagicMock(), indexer, batch_size=50)
+
+    assert report.indexed == 0 and set(report.rejected) == {"2409.00001"}
 
 
 def test_stale_chunks_are_those_past_each_papers_new_count(mocker):
@@ -125,7 +158,9 @@ def rebuild_mocks(mocker, write_result):
 
 
 def test_failed_rebuild_deletes_new_indices_and_leaves_aliases_alone(mocker):
-    indexer, search = rebuild_mocks(mocker, (set(), {"2409.00001": "mapper_parsing_exception: bad"}, 0))
+    indexer, search = rebuild_mocks(
+        mocker, WriteResult(indexed=set(), failed={"2409.00001": "mapper_parsing_exception: bad"}, rejected={}, chunks=0)
+    )
 
     with pytest.raises(RuntimeError):
         rebuild_index(mocker.MagicMock(), indexer, batch_size=50)
@@ -137,10 +172,26 @@ def test_failed_rebuild_deletes_new_indices_and_leaves_aliases_alone(mocker):
 
 
 def test_rebuild_refuses_to_go_live_when_documents_are_missing(mocker):
-    indexer, search = rebuild_mocks(mocker, ({"2409.00001"}, {}, 1))  # "sent fine"...
+    indexer, search = rebuild_mocks(
+        mocker, WriteResult(indexed={"2409.00001"}, failed={}, rejected={}, chunks=1)
+    )  # "sent fine"...
     search.count.return_value = 0  # ...but nothing landed in the new index
 
     with pytest.raises(RuntimeError, match="holds 0 documents"):
         rebuild_index(mocker.MagicMock(), indexer, batch_size=50)
 
     search.point_alias_to.assert_not_called()
+
+
+def test_rebuild_leaves_out_rejected_papers_and_goes_live(mocker):
+    indexer, search = rebuild_mocks(
+        mocker, WriteResult(indexed={"2409.00001"}, failed={}, rejected={"2409.00002": "embedding: too long"}, chunks=1)
+    )
+    search.count.return_value = 1
+    search.point_alias_to.return_value = []
+    mocker.patch("src.services.indexing.index_pending_papers").return_value.indexed = 0
+
+    report = rebuild_index(mocker.MagicMock(), indexer, batch_size=50)
+
+    assert report.rejected == {"2409.00002": "embedding: too long"}
+    assert search.point_alias_to.call_count == 2  # both aliases moved

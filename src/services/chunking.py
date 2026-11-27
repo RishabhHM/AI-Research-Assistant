@@ -9,6 +9,9 @@ from src.config import ChunkSettings
 # "References", "7 References", "Bibliography": the body ends here. What follows is the reference list and then
 # appendices (prompts, examples, commands), which would match queries for the wrong reasons.
 _END_OF_BODY = re.compile(r"^\s*(?:[\dIVX]+\.?\s+)?(?:references|bibliography)\s*$", re.IGNORECASE)
+# Markdown table rules from Docling ("|------|------|", "|:---:|"): one "word" here, but hundreds of tokens for the
+# embedding model (a 400-word chunk of them overflowed its context), and meaningless for BM25 too. Dropped.
+_TABLE_RULE = re.compile(r"[|:+=-]*(?:\||[:+=-]{3})[|:+=-]*")
 _SPLIT_SLACK = 1.25  # a section up to 25% over the target stays whole: 450 words is one chunk, not 400 + 50
 
 Piece = tuple[str, list[str]]  # (section heading, words)
@@ -47,7 +50,7 @@ def _body(title: str, sections: list[dict[str, Any]]) -> list[Piece]:
             break
         if _normalise(heading) in {_normalise(title), "abstract"}:
             continue  # Docling's title block (often the author list) and the abstract we already have from arXiv
-        words = (section.get("text") or "").split()
+        words = [word for word in (section.get("text") or "").split() if not _TABLE_RULE.fullmatch(word)]
         if words:
             body.append((heading, words))
     return body

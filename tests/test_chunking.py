@@ -82,3 +82,10 @@ def test_chunk_indices_are_consecutive():
 def test_overlap_must_be_smaller_than_target():
     with pytest.raises(ValidationError):
         ChunkSettings(target_words=100, overlap_words=100)
+
+
+def test_markdown_table_rules_are_dropped_but_cell_values_kept():
+    table = "| Model | Score |\n|-------|------:|\n| GPT | 0.82 |\n" + "|" + "-" * 300 + "|"
+    chunks = chunk_paper(TITLE, "Abstract.", [{"title": "Results", "text": table + " " + words("w", 100)}], SETTINGS)
+    assert chunks[1].text.startswith("Model Score GPT 0.82 w0")
+    assert "--" not in chunks[1].text and "|" not in chunks[1].text
