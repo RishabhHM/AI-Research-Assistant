@@ -50,13 +50,15 @@ class OpenSearchClient:
         logger.info("Created index %s behind alias %s", spec.versioned_name, spec.alias)
         return True
 
-    def bulk_index(self, documents: list[dict[str, Any]], index: str | None = None) -> tuple[set[str], dict[str, str]]:
+    def bulk_index(
+        self, documents: list[dict[str, Any]], index: str | None = None, id_field: str = "arxiv_id"
+    ) -> tuple[set[str], dict[str, str]]:
         """
-        Index documents by arxiv_id (re-indexing overwrites). Returns (indexed ids, {failed id: reason}).
+        Index documents by their `id_field` (re-indexing overwrites). Returns (indexed ids, {failed id: reason}).
 
-        Writes through the alias unless `index` names a specific index (a rebuild fills its new index directly).
+        Writes through the papers alias unless `index` names another alias or index (a rebuild fills its new index directly).
         """
-        actions = ({"_index": index or self.papers.alias, "_id": doc["arxiv_id"], "_source": doc} for doc in documents)
+        actions = ({"_index": index or self.papers.alias, "_id": doc[id_field], "_source": doc} for doc in documents)
         # raise_on_error=False: a bad document is reported and the rest still go in. Connection errors still raise.
         _, errors = helpers.bulk(self._client, actions, raise_on_error=False)
         failed: dict[str, str] = {}
@@ -64,8 +66,24 @@ class OpenSearchClient:
             info = item.get("index", {})
             error = info.get("error", {})
             failed[str(info.get("_id"))] = f"{error.get('type')}: {error.get('reason')}"
-        indexed = {doc["arxiv_id"] for doc in documents} - failed.keys()
+        indexed = {doc[id_field] for doc in documents} - failed.keys()
         return indexed, failed
+
+    def delete_stale_chunks(self, chunk_counts: dict[str, int], index: str | None = None) -> int:
+        """
+        Delete chunks left from a paper's previous version: those at or past its new chunk count. Returns how many.
+
+        New chunks overwrite old ones with the same id, so only the tail of a paper that now has fewer chunks remains.
+        """
+        if not chunk_counts:
+            return 0
+        stale = [
+            {"bool": {"filter": [{"term": {"arxiv_id": arxiv_id}}, {"range": {"chunk_index": {"gte": count}}}]}}
+            for arxiv_id, count in chunk_counts.items()
+        ]
+        body = {"query": {"bool": {"should": stale, "minimum_should_match": 1}}}
+        response = self._client.delete_by_query(index=index or self.chunks.alias, body=body, conflicts="proceed")
+        return response["deleted"]
 
     def refresh(self, index: str | None = None) -> None:
         """Make everything indexed so far searchable now, instead of at the next refresh (every 1 s by default)."""

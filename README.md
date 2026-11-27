@@ -37,7 +37,7 @@ uv run python -m scripts.ingest_papers --from 2026-09-01                  # fetc
 docker compose exec airflow airflow dags unpause arxiv_ingestion        # or run the daily pipeline
 curl localhost:8000/api/v1/papers/stats                                   # papers by PDF status
 curl 'localhost:8000/api/v1/search?q=retrieval+augmented+generation'     # keyword search with highlights
-uv run python -m scripts.reindex                                          # rebuild the search index (no downtime)
+uv run python -m scripts.reindex                                          # rebuild the paper and chunk indices (no downtime)
 ```
 
 The first `make build` takes a while: the Airflow image includes PyTorch and Docling's models (~7.5 GB). The API image stays small (~400 MB) because Docling isn't installed there.

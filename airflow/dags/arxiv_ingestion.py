@@ -54,11 +54,13 @@ def arxiv_ingestion():
             database.teardown()
         return {"from": from_date.isoformat(), "to": to_date.isoformat(), "papers_saved": saved}
 
-    @task(trigger_rule="all_done", execution_timeout=timedelta(minutes=30))  # the queue doesn't depend on today's ingest
+    # The queue doesn't depend on today's ingest, hence all_done. 2 h: embedding runs at ~13k chunks/hour on CPU.
+    @task(trigger_rule="all_done", execution_timeout=timedelta(hours=2))
     def index_papers() -> dict:
         from src.config import get_settings
         from src.db.database import Database
-        from src.services.indexing import index_pending_papers
+        from src.services.embeddings import EmbeddingClient
+        from src.services.indexing import PaperIndexer, index_pending_papers
         from src.services.opensearch.client import OpenSearchClient
 
         settings = get_settings()
@@ -66,12 +68,19 @@ def arxiv_ingestion():
         database.startup()
         search = OpenSearchClient(settings)
         try:
-            report = index_pending_papers(database, search, settings.opensearch.bulk_batch_size)
+            with EmbeddingClient(settings.ollama_host, settings.embedding) as embedder:
+                indexer = PaperIndexer(search, embedder, settings.chunk)
+                report = index_pending_papers(database, indexer, settings.opensearch.bulk_batch_size)
         finally:
             search.close()
             database.teardown()
         # Keep the XCom small: counts and a few examples, not every failure reason.
-        return {"indexed": report.indexed, "failed": len(report.failed), "failed_examples": dict(list(report.failed.items())[:5])}
+        return {
+            "indexed": report.indexed,
+            "chunks": report.chunks,
+            "failed": len(report.failed),
+            "failed_examples": dict(list(report.failed.items())[:5]),
+        }
 
     @task(execution_timeout=timedelta(hours=4))
     def process_pdfs() -> dict:
@@ -123,7 +132,7 @@ def arxiv_ingestion():
         # A task only returns a value if it succeeded, so None means it failed (or never ran).
         results = {
             task_id: ti.xcom_pull(task_ids=task_id)
-            for task_id in ("ingest_metadata", "index_papers", "process_pdfs", "prune_pdf_cache")
+            for task_id in ("ingest_metadata", "index_papers", "process_pdfs", "index_parsed", "prune_pdf_cache")
         }
 
         settings = get_settings()
@@ -143,8 +152,9 @@ def arxiv_ingestion():
         log.info(
             "Metadata: %s", f"{metadata['papers_saved']} papers, {metadata['from']} to {metadata['to']}" if metadata else "FAILED"
         )
-        log.info("Search index: %s; papers still waiting: %d", results["index_papers"] or "FAILED", unindexed)
+        log.info("Search index: %s", results["index_papers"] or "FAILED")
         log.info("PDFs this run: %s", pdfs or "FAILED")
+        log.info("Search index after PDFs: %s; papers still waiting: %d", results["index_parsed"] or "FAILED", unindexed)
         log.info("Cache: %s", cache or "FAILED")
         log.info("Queue: %s; retries exhausted: %d", by_status, exhausted)
 
@@ -156,8 +166,12 @@ def arxiv_ingestion():
     metadata = ingest_metadata()
     indexed = index_papers()
     pdfs = process_pdfs()
+    # Same task again once PDFs are parsed, so their section chunks are searchable today, not after tomorrow's run.
+    # The queue makes a second pass cheap; waiting for the first pass keeps two indexers off the same papers.
+    indexed_parsed = index_papers.override(task_id="index_parsed")()
     metadata >> [indexed, pdfs]
-    [indexed, pdfs >> prune_pdf_cache()] >> report()
+    [indexed, pdfs] >> indexed_parsed
+    [indexed_parsed, pdfs >> prune_pdf_cache()] >> report()
 
 
 arxiv_ingestion()

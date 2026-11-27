@@ -8,6 +8,10 @@ class EmbeddingError(Exception):
     """Ollama is unreachable, rejected the input (e.g. too long), or returned vectors of the wrong size."""
 
 
+class EmbeddingUnavailable(EmbeddingError):
+    """Ollama couldn't be reached (down, or timed out): retrying text by text won't help."""
+
+
 class EmbeddingClient:
     """Sync, for Airflow tasks and scripts. Adds the model's document/query prefixes so callers can't forget them."""
 
@@ -42,7 +46,7 @@ class EmbeddingClient:
         except httpx.HTTPStatusError as e:
             raise EmbeddingError(f"Ollama rejected the request ({e.response.status_code}): {e.response.text}") from e
         except httpx.HTTPError as e:
-            raise EmbeddingError(f"Ollama unreachable: {e}") from e
+            raise EmbeddingUnavailable(f"Ollama unreachable: {e}") from e
 
         vectors = response.json().get("embeddings", [])
         if len(vectors) != len(inputs) or any(len(v) != self._settings.dimension for v in vectors):

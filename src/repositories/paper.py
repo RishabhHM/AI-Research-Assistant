@@ -98,12 +98,12 @@ class PaperRepository:
 
     def get_papers_to_index(self, limit: int) -> list[Paper]:
         """Papers whose search document is missing or stale: never indexed, or changed since. Oldest change first."""
-        stmt = select(Paper).where(_needs_indexing()).order_by(Paper.updated_at).limit(limit)
+        stmt = select(Paper).where(_needs_indexing()).order_by(Paper.updated_at).limit(limit).options(undefer(Paper.sections))
         return list(self.session.scalars(stmt))
 
     def get_papers_page(self, after_arxiv_id: str | None, limit: int) -> list[Paper]:
         """All papers in arxiv_id order, one page at a time. Keyset paging: stable and fast, unlike OFFSET."""
-        stmt = select(Paper).order_by(Paper.arxiv_id).limit(limit)
+        stmt = select(Paper).order_by(Paper.arxiv_id).limit(limit).options(undefer(Paper.sections))
         if after_arxiv_id is not None:
             stmt = stmt.where(Paper.arxiv_id > after_arxiv_id)
         return list(self.session.scalars(stmt))

@@ -74,7 +74,9 @@ class OpenSearchSettings(BaseModel):
     index_alias: str = Field(default="arxiv-papers", description="Stable name the app reads and writes through")
     chunks_alias: str = Field(default="arxiv-chunks", description="Stable name for the chunk (vector) index")
     timeout_seconds: float = Field(default=30.0, gt=0)
-    bulk_batch_size: int = Field(default=500, ge=1, le=5000, description="Papers read and sent to OpenSearch per batch")
+    bulk_batch_size: int = Field(
+        default=50, ge=1, le=5000, description="Papers per indexing batch: chunked, embedded, then sent to both indices"
+    )
 
 
 class Settings(DefaultSettings):
