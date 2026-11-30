@@ -6,6 +6,7 @@ from src.config import get_settings
 from src.db.database import Database
 from src.models import create_tables
 from src.routers import ask, health, papers, search
+from src.services.embeddings import EmbeddingClient
 from src.services.ollama.client import OllamaClient
 from src.services.opensearch.client import OpenSearchClient
 
@@ -29,11 +30,13 @@ async def lifespan(app: FastAPI):
     # Connecting services for the APP lifespan
     app.state.ollama = OllamaClient(settings)
     app.state.opensearch = OpenSearchClient(settings)
+    app.state.embedder = EmbeddingClient(settings.ollama_host, settings.embedding)  # sync: search runs in a worker thread
 
     yield  # the app serves requests here
 
     # Shutdown: runs once, when the server stops
     await app.state.ollama.close()
+    app.state.embedder.close()
     database.teardown()
     logger.info("Shutdown complete")
 

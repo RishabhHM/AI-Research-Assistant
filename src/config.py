@@ -65,6 +65,7 @@ class EmbeddingSettings(BaseModel):
     query_prefix: str = "search_query: "
     batch_size: int = Field(default=32, ge=1, le=256, description="Texts per request to Ollama")
     timeout_seconds: float = Field(default=120.0, gt=0)
+    query_timeout_seconds: float = Field(default=10.0, gt=0, description="Per search query: an API request must not hang")
 
 
 class OpenSearchSettings(BaseModel):

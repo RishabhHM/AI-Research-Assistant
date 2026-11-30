@@ -12,7 +12,13 @@ from src.services.opensearch.index import (
     IndexSpec,
     chunks_index_body,
 )
-from src.services.opensearch.query import build_search_body, build_vector_body, parse_search_response, parse_vector_response
+from src.services.opensearch.query import (
+    RESULT_FIELDS,
+    build_search_body,
+    build_vector_body,
+    parse_search_response,
+    parse_vector_response,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -116,3 +122,8 @@ class OpenSearchClient:
         """Each matching paper's best chunk, nearest first, through the chunks alias."""
         body = build_vector_body(vector, query, papers)
         return parse_vector_response(self._client.search(index=self.chunks.alias, body=body))
+
+    def get_papers(self, ids: list[str]) -> dict[str, dict[str, Any]]:
+        """Paper fields by arxiv_id from the papers alias (ids not found are left out)."""
+        docs = self._client.mget(index=self.papers.alias, body={"ids": ids}, _source=RESULT_FIELDS)["docs"]
+        return {doc["_id"]: doc["_source"] for doc in docs if doc.get("found")}

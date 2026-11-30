@@ -41,12 +41,16 @@ class EmbeddingClient:
         return vectors
 
     def embed_query(self, text: str) -> list[float]:
-        return self._embed([self._settings.query_prefix + text])[0]
+        return self._embed([self._settings.query_prefix + text], timeout=self._settings.query_timeout_seconds)[0]
 
-    def _embed(self, inputs: list[str]) -> list[list[float]]:
+    def _embed(self, inputs: list[str], timeout: float | None = None) -> list[list[float]]:
         try:
             # truncate=False: text longer than the model's context is an error, not silently cut off.
-            response = self._client.post("/api/embed", json={"model": self._settings.model, "input": inputs, "truncate": False})
+            response = self._client.post(
+                "/api/embed",
+                json={"model": self._settings.model, "input": inputs, "truncate": False},
+                timeout=timeout or self._settings.timeout_seconds,
+            )
             response.raise_for_status()
         except httpx.HTTPStatusError as e:
             raise EmbeddingError(f"Ollama rejected the request ({e.response.status_code}): {e.response.text}") from e

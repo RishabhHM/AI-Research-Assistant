@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime
 import pytest
 from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 from opensearchpy.exceptions import NotFoundError
-from src.dependencies import get_opensearch
+from src.dependencies import get_embedder, get_opensearch
 from src.main import app
 from src.schemas.search import SearchHit, SearchQuery, SearchResults
 
@@ -14,6 +14,7 @@ def opensearch(mocker):
     fake = mocker.Mock()
     fake.search.return_value = SearchResults(total=0, hits=[])
     app.dependency_overrides[get_opensearch] = lambda: fake
+    app.dependency_overrides[get_embedder] = lambda: mocker.Mock()  # tests run without startup, so no real one exists
     yield fake
     app.dependency_overrides.clear()
 

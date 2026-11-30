@@ -4,6 +4,9 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 MAX_RESULT_WINDOW = 10_000  # OpenSearch refuses from + size beyond this (index.max_result_window)
+MAX_FUSION_WINDOW = 100  # vector and hybrid rank this many papers per list, then page through them
+
+SearchMode = Literal["bm25", "vector", "hybrid"]
 
 
 class SearchQuery(BaseModel):
@@ -15,6 +18,7 @@ class SearchQuery(BaseModel):
     categories: list[str] = Field(default_factory=list)
     published_from: date | None = None
     published_to: date | None = None
+    mode: SearchMode = "bm25"  # Step 9's relevance numbers decide the default
     sort: Literal["relevance", "date"] = "relevance"
     size: int = Field(default=10, ge=1, le=50)
     offset: int = Field(default=0, ge=0)
@@ -30,7 +34,19 @@ class SearchQuery(BaseModel):
             raise ValueError(f"offset + size must be at most {MAX_RESULT_WINDOW}")
         if self.published_from and self.published_to and self.published_from > self.published_to:
             raise ValueError("published_from must not be after published_to")
+        if self.mode != "bm25":
+            if self.sort == "date":
+                raise ValueError("sort=date needs mode=bm25: a vector search has no cut-off, so 'newest' would be arbitrary")
+            if self.offset + self.size > MAX_FUSION_WINDOW:
+                raise ValueError(f"offset + size must be at most {MAX_FUSION_WINDOW} for mode={self.mode}")
         return self
+
+
+class MatchedChunk(BaseModel):
+    """Why a paper matched in vector or hybrid mode: its best chunk."""
+
+    section: str
+    snippet: str
 
 
 class SearchHit(BaseModel):
@@ -44,6 +60,7 @@ class SearchHit(BaseModel):
     score: float
     title_highlight: str | None = None  # the title with matches in <mark>, if the title matched
     abstract_highlights: list[str] = Field(default_factory=list)  # up to 2 fragments where the abstract matched
+    matched_chunk: MatchedChunk | None = None  # vector and hybrid: the paper's best chunk
 
 
 class ChunkHit(BaseModel):
@@ -57,5 +74,6 @@ class ChunkHit(BaseModel):
 
 
 class SearchResults(BaseModel):
-    total: int
+    total: int  # bm25: matching papers; vector and hybrid: ranked papers available to page through
     hits: list[SearchHit]
+    mode: SearchMode = "bm25"
