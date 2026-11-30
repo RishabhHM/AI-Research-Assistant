@@ -4,7 +4,7 @@ from typing import Any
 from opensearchpy import OpenSearch, helpers
 from opensearchpy.exceptions import RequestError
 from src.config import Settings
-from src.schemas.search import SearchQuery, SearchResults
+from src.schemas.search import ChunkHit, SearchQuery, SearchResults
 from src.services.opensearch.index import (
     CHUNKS_INDEX_VERSION,
     PAPERS_INDEX_BODY,
@@ -12,7 +12,7 @@ from src.services.opensearch.index import (
     IndexSpec,
     chunks_index_body,
 )
-from src.services.opensearch.query import build_search_body, parse_search_response
+from src.services.opensearch.query import build_search_body, build_vector_body, parse_search_response, parse_vector_response
 
 logger = logging.getLogger(__name__)
 
@@ -111,3 +111,8 @@ class OpenSearchClient:
     def search(self, query: SearchQuery) -> SearchResults:
         """Search through the alias. Raises if OpenSearch is unreachable or the index doesn't exist yet."""
         return parse_search_response(self._client.search(index=self.papers.alias, body=build_search_body(query)))
+
+    def vector_search(self, vector: list[float], query: SearchQuery, papers: int) -> list[ChunkHit]:
+        """Each matching paper's best chunk, nearest first, through the chunks alias."""
+        body = build_vector_body(vector, query, papers)
+        return parse_vector_response(self._client.search(index=self.chunks.alias, body=body))

@@ -46,6 +46,16 @@ class SearchHit(BaseModel):
     abstract_highlights: list[str] = Field(default_factory=list)  # up to 2 fragments where the abstract matched
 
 
+class ChunkHit(BaseModel):
+    """A paper's best-matching chunk from the vector search."""
+
+    arxiv_id: str
+    chunk_index: int
+    section: str
+    text: str
+    score: float
+
+
 class SearchResults(BaseModel):
     total: int
     hits: list[SearchHit]

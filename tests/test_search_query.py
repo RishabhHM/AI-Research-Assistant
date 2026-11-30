@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime
 import pytest
 from pydantic import ValidationError
 from src.schemas.search import SearchQuery
-from src.services.opensearch.query import build_search_body, parse_search_response
+from src.services.opensearch.query import build_search_body, build_vector_body, parse_search_response, parse_vector_response
 
 
 def test_relevance_search_matches_text_in_weighted_fields_and_sorts_by_score():
@@ -99,3 +99,38 @@ def test_parse_search_response_maps_hits_scores_and_highlights():
     assert first.score == 12.5
     assert second.title_highlight is None
     assert second.abstract_highlights == []
+
+
+def test_vector_search_filters_inside_knn_and_returns_one_chunk_per_paper():
+    query = SearchQuery(q="agents", categories=["cs.AI"], published_from=date(2026, 9, 1))
+    body = build_vector_body([0.1, 0.2], query, papers=20)
+
+    knn = body["query"]["knn"]["embedding"]
+    assert knn["vector"] == [0.1, 0.2]
+    assert knn["k"] >= body["size"] == 20  # more chunks than papers: a paper can own many of the nearest chunks
+    assert knn["filter"] == {
+        "bool": {"filter": [{"terms": {"categories": ["cs.AI"]}}, {"range": {"published_date": {"gte": "2026-09-01"}}}]}
+    }
+    assert body["collapse"] == {"field": "arxiv_id"}
+    assert "embedding" not in body["_source"]
+
+
+def test_vector_search_without_filters_has_no_filter():
+    assert "filter" not in build_vector_body([0.1], SearchQuery(q="agents"), papers=10)["query"]["knn"]["embedding"]
+
+
+def test_vector_hits_carry_the_best_chunk_and_its_score():
+    response = {
+        "hits": {
+            "hits": [
+                {
+                    "_score": 0.87,
+                    "_source": {"arxiv_id": "2609.00513", "chunk_index": 0, "section": "Abstract", "text": "We study RAG."},
+                }
+            ]
+        }
+    }
+
+    [hit] = parse_vector_response(response)
+
+    assert (hit.arxiv_id, hit.section, hit.score) == ("2609.00513", "Abstract", 0.87)

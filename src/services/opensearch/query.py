@@ -2,11 +2,13 @@
 
 from typing import Any
 
-from src.schemas.search import SearchHit, SearchQuery, SearchResults
+from src.schemas.search import MAX_RESULT_WINDOW, ChunkHit, SearchHit, SearchQuery, SearchResults
 
 # Where the words are searched, and how much each field counts. Starting guesses; Step 11 measures them.
 SEARCH_FIELDS = ["title^3", "abstract^2", "authors"]
 RESULT_FIELDS = ["arxiv_id", "title", "authors", "abstract", "categories", "published_date", "pdf_url"]
+VECTOR_RESULT_FIELDS = ["arxiv_id", "chunk_index", "section", "text"]  # never the 768-number vector
+CANDIDATE_CHUNKS_PER_PAPER = 10  # chunks considered per paper wanted: one paper can own many of the nearest chunks
 
 
 def build_search_body(query: SearchQuery) -> dict[str, Any]:
@@ -70,3 +72,20 @@ def parse_search_response(response: dict[str, Any]) -> SearchResults:
             )
         )
     return SearchResults(total=response["hits"]["total"]["value"], hits=hits)
+
+
+def build_vector_body(vector: list[float], query: SearchQuery, papers: int) -> dict[str, Any]:
+    """The chunks nearest the query vector, one per paper (its best), with the filters applied inside the vector search."""
+    knn: dict[str, Any] = {"vector": vector, "k": min(papers * CANDIDATE_CHUNKS_PER_PAPER, MAX_RESULT_WINDOW)}
+    if filters := _filters(query):
+        knn["filter"] = {"bool": {"filter": filters}}  # lucene filters during the graph search: still k results
+    return {
+        "size": papers,
+        "query": {"knn": {"embedding": knn}},
+        "collapse": {"field": "arxiv_id"},  # without it, one parsed paper's chunks fill the page
+        "_source": VECTOR_RESULT_FIELDS,
+    }
+
+
+def parse_vector_response(response: dict[str, Any]) -> list[ChunkHit]:
+    return [ChunkHit(**raw["_source"], score=raw["_score"]) for raw in response["hits"]["hits"]]
