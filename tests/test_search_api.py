@@ -86,7 +86,7 @@ def test_hits_are_returned_with_scores_and_highlights(client, opensearch):
         ],
     )
 
-    body = client.get("/api/v1/search", params={"q": "graph"}).json()
+    body = client.get("/api/v1/search", params={"q": "graph", "mode": "bm25"}).json()
 
     assert body["total"] == 1
     hit = body["hits"][0]
@@ -123,7 +123,7 @@ def test_invalid_requests_are_rejected_before_searching(client, opensearch, para
 def test_unavailable_search_is_a_503_with_a_reason(client, opensearch, error, message):
     opensearch.search.side_effect = error
 
-    response = client.get("/api/v1/search", params={"q": "agents"})
+    response = client.get("/api/v1/search", params={"q": "agents", "mode": "bm25"})
 
     assert response.status_code == 503
     assert message in response.json()["detail"]
@@ -134,11 +134,11 @@ def test_other_errors_are_not_disguised_as_503(client, opensearch):
     opensearch.search.side_effect = RuntimeError("bug")
 
     with pytest.raises(RuntimeError):
-        client.get("/api/v1/search", params={"q": "agents"})
+        client.get("/api/v1/search", params={"q": "agents", "mode": "bm25"})
 
 
 def test_bm25_never_calls_the_embedding_model(client, opensearch, embedder):
-    assert client.get("/api/v1/search", params={"q": "agents"}).status_code == 200
+    assert client.get("/api/v1/search", params={"q": "agents", "mode": "bm25"}).status_code == 200
     embedder.embed_query.assert_not_called()  # this is what keeps bm25 working when Ollama is down
 
 
@@ -193,3 +193,22 @@ def test_vector_modes_are_a_503_with_a_hint_when_the_model_is_down(client, opens
 
     assert response.status_code == 503
     assert "mode=bm25 still works" in response.json()["detail"]
+
+
+def test_hybrid_is_the_default_but_sort_by_date_defaults_to_bm25(client, opensearch, embedder):
+    opensearch.vector_search.return_value = []
+
+    assert client.get("/api/v1/search", params={"q": "agents"}).json()["mode"] == "hybrid"
+    assert client.get("/api/v1/search", params={"q": "agents", "sort": "date"}).status_code == 200  # not a 422
+    assert opensearch.search.call_args.args[0].mode == "bm25"
+
+
+def test_default_search_falls_back_to_bm25_visibly_when_the_model_is_down(client, opensearch, embedder):
+    embedder.embed_query.side_effect = EmbeddingUnavailable("Ollama unreachable")
+    opensearch.search.return_value = SearchResults(total=1, hits=[paper("A")])
+
+    response = client.get("/api/v1/search", params={"q": "agents"})  # no mode: the caller didn't ask for hybrid
+
+    assert response.status_code == 200
+    assert response.json()["mode"] == "bm25"  # the response says what was actually done
+    assert [h["arxiv_id"] for h in response.json()["hits"]] == ["A"]

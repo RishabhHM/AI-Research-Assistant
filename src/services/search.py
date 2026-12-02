@@ -2,16 +2,17 @@
 
 from src.schemas.search import MAX_FUSION_WINDOW, ChunkHit, MatchedChunk, SearchHit, SearchQuery, SearchResults
 from src.services.embeddings import EmbeddingClient
-from src.services.fusion import reciprocal_rank_fusion
+from src.services.fusion import RRF_K, reciprocal_rank_fusion
 from src.services.opensearch.client import OpenSearchClient
 
 SNIPPET_CHARS = 300
 
 
 class SearchService:
-    def __init__(self, opensearch: OpenSearchClient, embedder: EmbeddingClient):
+    def __init__(self, opensearch: OpenSearchClient, embedder: EmbeddingClient, rrf_k: int = RRF_K):
         self._opensearch = opensearch
         self._embedder = embedder
+        self._rrf_k = rrf_k  # the relevance check compares values; the app uses the default
 
     def search(self, query: SearchQuery) -> SearchResults:
         if query.mode == "bm25":
@@ -27,7 +28,7 @@ class SearchService:
             # The same window for BM25 (model_copy skips validation, so size may exceed the API's limit of 50).
             bm25 = self._opensearch.search(query.model_copy(update={"offset": 0, "size": MAX_FUSION_WINDOW}))
             keyword = {hit.arxiv_id: hit for hit in bm25.hits}
-            ranked = reciprocal_rank_fusion([list(keyword), list(chunks)])
+            ranked = reciprocal_rank_fusion([list(keyword), list(chunks)], k=self._rrf_k)
 
         page = ranked[query.offset : query.offset + query.size]
         missing = [arxiv_id for arxiv_id, _ in page if arxiv_id not in keyword]

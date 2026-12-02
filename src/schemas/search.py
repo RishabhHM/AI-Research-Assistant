@@ -1,12 +1,13 @@
 from datetime import date, datetime
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 MAX_RESULT_WINDOW = 10_000  # OpenSearch refuses from + size beyond this (index.max_result_window)
 MAX_FUSION_WINDOW = 100  # vector and hybrid rank this many papers per list, then page through them
 
 SearchMode = Literal["bm25", "vector", "hybrid"]
+DEFAULT_MODE: SearchMode = "hybrid"  # Step 9: P@5 0.675 vs bm25 0.625, MRR 0.875 vs 0.887 (the bar set before scoring)
 
 
 class SearchQuery(BaseModel):
@@ -18,10 +19,19 @@ class SearchQuery(BaseModel):
     categories: list[str] = Field(default_factory=list)
     published_from: date | None = None
     published_to: date | None = None
-    mode: SearchMode = "bm25"  # Step 9's relevance numbers decide the default
     sort: Literal["relevance", "date"] = "relevance"
+    # Declared after sort so default_mode can see it. None = not given (FastAPI fills in defaults before validation).
+    mode: SearchMode = Field(default=None, validate_default=True)
     size: int = Field(default=10, ge=1, le=50)
     offset: int = Field(default=0, ge=0)
+
+    @field_validator("mode", mode="before")
+    @classmethod
+    def default_mode(cls, v: Any, info: ValidationInfo) -> Any:
+        """No mode given: hybrid, except sort=date, which only bm25 can do (so ?sort=date keeps working on its own)."""
+        if v is None:
+            return "bm25" if info.data.get("sort") == "date" else DEFAULT_MODE
+        return v
 
     @field_validator("q", mode="before")
     @classmethod
