@@ -16,8 +16,8 @@ Hundreds of new AI papers land on arXiv every week. Keyword search misses papers
 | **PostgreSQL** | Papers and their parsed content; separate database for Airflow |
 | **Apache Airflow 3** | Daily ingestion pipeline (DAG) |
 | **Docling** | PDF parsing into sections and tables (runs in Airflow only) |
-| **OpenSearch** + Dashboards | Keyword (BM25) search over papers; vectors come in Stage 4 |
-| **Ollama** | Local LLM (`llama3.2:1b`) |
+| **OpenSearch** + Dashboards | Keyword (BM25) search over papers, vector (k-NN) search over their chunks |
+| **Ollama** | Local LLM (`llama3.2:1b`) and embedding model (`nomic-embed-text`) |
 | **Docker Compose** | Runs all services locally |
 | **uv, ruff, mypy, pytest, pre-commit** | Tooling |
 
@@ -36,7 +36,8 @@ curl localhost:8000/api/v1/health                      # → "status": "ok"
 uv run python -m scripts.ingest_papers --from 2026-09-01                  # fetch one day of cs.AI metadata
 docker compose exec airflow airflow dags unpause arxiv_ingestion        # or run the daily pipeline
 curl localhost:8000/api/v1/papers/stats                                   # papers by PDF status
-curl 'localhost:8000/api/v1/search?q=retrieval+augmented+generation'     # keyword search with highlights
+curl 'localhost:8000/api/v1/search?q=retrieval+augmented+generation'     # hybrid search (keywords + meaning)
+curl 'localhost:8000/api/v1/search?q=GNN&mode=bm25'                      # keyword only; also mode=vector
 uv run python -m scripts.reindex                                          # rebuild the paper and chunk indices (no downtime)
 ```
 
@@ -57,9 +58,10 @@ Other commands: `make dev` (local API with reload), `make test`, `make lint`, `m
 | **1** | Infrastructure: all services running, connected and health-checked | ✅ Done |
 | **2** | Data pipeline: daily arXiv ingestion and PDF parsing | ✅ Done |
 | **3** | Keyword search: OpenSearch indexing and BM25 retrieval | ✅ Done |
-| **4** | Chunking and hybrid search (keyword + vectors) | ⏳ Next |
+| **4** | Chunking and hybrid search (keyword + vectors) | ✅ Done |
+| **5** | Question answering: `/ask` with retrieved chunks and a local LLM | ⏳ Next |
 
-Commit dates for Stages 2 and 3 follow a planned weekly schedule, so the history reads as the stage was built step by step.
+Commit dates for Stages 2–4 follow a planned weekly schedule, so the history reads as each stage was built step by step.
 
 ### Stage 1: Infrastructure
 
@@ -98,7 +100,7 @@ A daily Airflow DAG fills the database with recent cs.AI papers and their parsed
 
 #### Schema changes (no migrations, on purpose)
 
-Tables are created at startup with SQLAlchemy's `create_all`. Everything in the database can be rebuilt from arXiv, so a migration tool would add moving parts without protecting anything. When a model changes: drop the table, rebuild the API image (`docker compose up -d --build api`), and re-ingest. Migrations (Alembic) come back once the database holds data that is expensive to recreate, such as embeddings. An Alembic version of this stage is kept on the `explore_alembic` branch.
+Tables are created at startup with SQLAlchemy's `create_all`. Everything in the database can be rebuilt from arXiv, so a migration tool would add moving parts without protecting anything. When a model changes: drop the table, rebuild the API image (`docker compose up -d --build api`), and re-ingest. Migrations (Alembic) come back once the database holds data that is expensive to recreate (Stage 4 checked embeddings: not yet). An Alembic version of this stage is kept on the `explore_alembic` branch.
 
 ### Key Learnings
 
@@ -142,6 +144,36 @@ The daily DAG copies new and changed papers into OpenSearch, and `GET /api/v1/se
 - Every daily ingest marks the whole 5-day window as changed (even unchanged papers), so about 1,000 papers are re-indexed daily: seconds in bulk, but avoidable.
 - The relevance judgements were made by an AI model against written criteria, on 16 queries; more queries and human judgements would make small differences meaningful.
 - Search covers titles, abstracts and authors only; parsed PDF text arrives with chunking in Stage 4.
+
+### Stage 4: Chunking and Hybrid Search
+
+`/search` now finds papers by meaning as well as by keywords, and its default mode fuses the two.
+
+1. **Chunking:** every paper gets an abstract chunk (from arXiv); parsed PDFs add section chunks. Front matter, references and appendices are dropped, small sections merged, long ones split into ~400-word windows with 50 words of overlap, and Markdown table rules removed.
+2. **Local embeddings:** `nomic-embed-text` through Ollama (768 dimensions), chosen over `mxbai-embed-large` by measuring both on the real papers: 3× faster on CPU, fits whole section chunks, better precision. Text too long for the model is an error, never silently cut off.
+3. **Chunk index:** a second versioned index behind the alias `arxiv-chunks`. Each chunk carries its paper's fields and its vector (HNSW graph, `lucene` engine, cosine), so category and date filters apply inside the vector search.
+4. **One sync queue for both indices:** a paper counts as indexed only when its document and every chunk went in. A paper whose text the model rejects is reported and stays queued instead of failing the run. The DAG indexes again after PDF parsing, so new sections are searchable the same day; the rebuild script rebuilds both indices.
+5. **Fusion in the app:** BM25 over papers and k-NN over chunks (collapsed to each paper's best chunk), merged with reciprocal rank fusion. OpenSearch's native hybrid query was tested first: it fuses chunks and silently ignores collapsing, so it can't return one row per paper.
+6. **Search API:** `mode=hybrid` (default), `bm25` or `vector`. Vector and hybrid hits show their best-matching chunk and page through a fixed top 100, so pages never repeat or skip. `sort=date` uses BM25. If the embedding model is down, an explicit vector mode is a 503 and the default falls back to BM25 (the response says so).
+7. **Relevance check:** the same 16 judged queries. **Hybrid P@5 0.675, MRR 0.875** against BM25's 0.625 / 0.887; vectors alone 0.613 / 0.812. The bar for switching the default was set before scoring.
+
+### Key Learnings
+
+- **Choose models on your own data.** `mxbai-embed-large` looked fine on paper, but its 512-token limit rejected 6 of the 19 section chunks of the one parsed paper; measuring both models on real papers decided it.
+- **Words are not tokens.** A Markdown table rule was one "word" to the chunker and hundreds of tokens to the model.
+- **Tell bad data apart from a broken system.** One paper the model rejected used to fail every run and block every rebuild; now it is reported and the rest carry on.
+- **Test platform features before designing around them.** The native hybrid query looked like the obvious choice until a five-minute probe showed it ignores collapsing.
+- **Fusion beats either list alone.** Vectors rescue acronyms and concepts, BM25 holds exact topics, and RRF combines ranks, so their scores never need a common scale.
+- **Set the decision rule before the numbers.** With 16 queries a single paper moves precision by 0.0125; a rule written first keeps the reading honest.
+- **"Expensive to recreate" is measurable.** Re-embedding everything would take ~80 minutes even if every paper were parsed, and vectors kept in the index can be copied without re-embedding, so migrations are still not needed.
+
+### Known Gaps
+
+- Only 38 of 803 papers have parsed PDFs, so the relevance check mostly compares abstracts; the value of section chunks is understated.
+- The hybrid gain is modest (4 more relevant papers in 80) and was judged by an AI model on 16 queries.
+- A rebuild always re-embeds; copying vectors with OpenSearch's `_reindex` would make mapping-only changes take minutes.
+- A paper the model rejects is retried on every run, with no attempt limit.
+- Timings were measured on a shared laptop CPU (no GPU in Docker on a Mac).
 
 ## Project Structure
 
