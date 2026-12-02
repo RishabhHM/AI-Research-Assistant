@@ -47,3 +47,17 @@ def test_rejected_input_is_an_error_with_ollamas_reason():
     with EmbeddingClient("http://ollama", SETTINGS, transport=fake_ollama([], status=400)) as client:
         with pytest.raises(EmbeddingError, match="maximum context length"):
             client.embed_documents(["a very long chunk"])
+
+
+def test_queries_use_the_short_timeout_and_documents_the_long_one():
+    timeouts: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        timeouts.append(request.extensions["timeout"]["read"])
+        return httpx.Response(200, json={"embeddings": [[0.1] * 3 for _ in json.loads(request.content)["input"]]})
+
+    with EmbeddingClient("http://ollama", SETTINGS, transport=httpx.MockTransport(handler)) as client:
+        client.embed_query("agents")
+        client.embed_documents(["a"])
+
+    assert timeouts == [SETTINGS.query_timeout_seconds, SETTINGS.timeout_seconds]  # 10 s, then 120 s

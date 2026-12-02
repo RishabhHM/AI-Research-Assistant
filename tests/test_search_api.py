@@ -5,7 +5,9 @@ from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 from opensearchpy.exceptions import NotFoundError
 from src.dependencies import get_embedder, get_opensearch
 from src.main import app
-from src.schemas.search import SearchHit, SearchQuery, SearchResults
+from src.schemas.search import MAX_FUSION_WINDOW, ChunkHit, SearchHit, SearchQuery, SearchResults
+from src.services.embeddings import EmbeddingUnavailable
+from src.services.opensearch.query import RESULT_FIELDS
 
 
 @pytest.fixture
@@ -17,6 +19,37 @@ def opensearch(mocker):
     app.dependency_overrides[get_embedder] = lambda: mocker.Mock()  # tests run without startup, so no real one exists
     yield fake
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def embedder(mocker, opensearch):
+    """A fake embedding client (after `opensearch`, so this override replaces that fixture's placeholder)."""
+    fake = mocker.Mock()
+    fake.embed_query.return_value = [0.1, 0.2]
+    app.dependency_overrides[get_embedder] = lambda: fake
+    return fake
+
+
+def paper(arxiv_id: str, score: float = 1.0, **extra) -> SearchHit:
+    return SearchHit(
+        arxiv_id=arxiv_id,
+        title=f"Paper {arxiv_id}",
+        authors=["Ada Lovelace"],
+        abstract="An abstract.",
+        categories=["cs.AI"],
+        published_date=datetime(2026, 9, 1, tzinfo=UTC),
+        pdf_url=f"https://arxiv.org/pdf/{arxiv_id}v1",
+        score=score,
+        **extra,
+    )
+
+
+def chunk(arxiv_id: str, score: float, text: str = "A chunk.") -> ChunkHit:
+    return ChunkHit(arxiv_id=arxiv_id, chunk_index=3, section="2 Method", text=text, score=score)
+
+
+def source(arxiv_id: str) -> dict:
+    return paper(arxiv_id).model_dump(include=set(RESULT_FIELDS), mode="json")
 
 
 def test_query_parameters_reach_the_search_as_a_validated_query(client, opensearch):
@@ -70,6 +103,9 @@ def test_hits_are_returned_with_scores_and_highlights(client, opensearch):
         {"q": "agents", "offset": 9_995, "size": 10},  # model_validator error must be a 422, not a 500
         {"q": "agents", "published_from": "2026-09-05", "published_to": "2026-09-01"},
         {"q": "agents", "sort": "newest"},
+        {"q": "agents", "mode": "vector", "sort": "date"},  # no cut-off, so "newest" would be arbitrary
+        {"q": "agents", "mode": "hybrid", "offset": 95, "size": 10},  # past the fixed window
+        {"q": "agents", "mode": "semantic"},
     ],
 )
 def test_invalid_requests_are_rejected_before_searching(client, opensearch, params):
@@ -99,3 +135,61 @@ def test_other_errors_are_not_disguised_as_503(client, opensearch):
 
     with pytest.raises(RuntimeError):
         client.get("/api/v1/search", params={"q": "agents"})
+
+
+def test_bm25_never_calls_the_embedding_model(client, opensearch, embedder):
+    assert client.get("/api/v1/search", params={"q": "agents"}).status_code == 200
+    embedder.embed_query.assert_not_called()  # this is what keeps bm25 working when Ollama is down
+
+
+def test_hybrid_ranks_papers_both_searches_found_first(client, opensearch, embedder):
+    opensearch.search.return_value = SearchResults(
+        total=2, hits=[paper("A", 9.0), paper("B", 8.0, title_highlight="<mark>B</mark>")]
+    )
+    opensearch.vector_search.return_value = [chunk("B", 0.9), chunk("C", 0.8)]
+    opensearch.get_papers.return_value = {"C": source("C")}
+
+    body = client.get("/api/v1/search", params={"q": "agents", "mode": "hybrid"}).json()
+
+    assert body["mode"] == "hybrid" and body["total"] == 3
+    assert [h["arxiv_id"] for h in body["hits"]] == ["B", "A", "C"]
+    b, a, c = body["hits"]
+    assert b["score"] == pytest.approx(1 / 62 + 1 / 61)  # 2nd in BM25, 1st in vector
+    assert b["title_highlight"] == "<mark>B</mark>"  # BM25 highlights survive fusion
+    assert b["matched_chunk"] == {"section": "2 Method", "snippet": "A chunk."}
+    assert a["matched_chunk"] is None  # BM25 only
+    assert c["title"] == "Paper C"  # vector only: filled in from the papers index
+    opensearch.get_papers.assert_called_once_with(["C"])  # only the vector-only paper on this page is fetched
+
+
+def test_vector_and_hybrid_page_through_one_fixed_ranking(client, opensearch, embedder):
+    opensearch.search.return_value = SearchResults(total=2, hits=[paper("A"), paper("B")])
+    opensearch.vector_search.return_value = [chunk("B", 0.9), chunk("C", 0.8)]
+    opensearch.get_papers.return_value = {"C": source("C")}
+
+    body = client.get("/api/v1/search", params={"q": "agents", "mode": "hybrid", "offset": 1, "size": 1}).json()
+
+    assert [h["arxiv_id"] for h in body["hits"]] == ["A"]  # 2nd of B, A, C
+    bm25_query = opensearch.search.call_args.args[0]
+    assert (bm25_query.offset, bm25_query.size) == (0, MAX_FUSION_WINDOW)  # not offset + size
+    assert opensearch.vector_search.call_args.kwargs["papers"] == MAX_FUSION_WINDOW
+
+
+def test_vector_mode_ranks_by_similarity_and_skips_papers_missing_from_the_papers_index(client, opensearch, embedder):
+    opensearch.vector_search.return_value = [chunk("A", 0.9), chunk("GONE", 0.8), chunk("C", 0.7)]
+    opensearch.get_papers.return_value = {"A": source("A"), "C": source("C")}  # GONE: indices briefly out of step
+
+    body = client.get("/api/v1/search", params={"q": "agents", "mode": "vector"}).json()
+
+    assert [(h["arxiv_id"], h["score"]) for h in body["hits"]] == [("A", 0.9), ("C", 0.7)]
+    opensearch.search.assert_not_called()
+
+
+@pytest.mark.parametrize("mode", ["vector", "hybrid"])
+def test_vector_modes_are_a_503_with_a_hint_when_the_model_is_down(client, opensearch, embedder, mode):
+    embedder.embed_query.side_effect = EmbeddingUnavailable("Ollama unreachable")
+
+    response = client.get("/api/v1/search", params={"q": "agents", "mode": mode})
+
+    assert response.status_code == 503
+    assert "mode=bm25 still works" in response.json()["detail"]
