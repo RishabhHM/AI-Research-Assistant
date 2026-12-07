@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -68,6 +68,17 @@ class EmbeddingSettings(BaseModel):
     query_timeout_seconds: float = Field(default=10.0, gt=0, description="Per search query: an API request must not hang")
 
 
+class GenerationSettings(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    model: str = "llama3.2:3b"  # Stage 5 Step 1: 1B refused and hedged; 3B answers in ~1-3 s on the GPU
+    num_ctx: int = Field(default=8192, ge=2048, description="Always sent: Ollama silently cuts longer prompts (default 2,048)")
+    num_predict: int = Field(default=300, ge=1, description="Cap on answer tokens")
+    temperature: float = Field(default=0.1, ge=0, le=2)
+    timeout_seconds: float = Field(default=60.0, gt=0)
+    keep_alive: str = "30m"  # how long Ollama keeps the model loaded: a cold load costs ~3.5 s, warm ~0.07 s
+
+
 class OpenSearchSettings(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -99,12 +110,8 @@ class Settings(DefaultSettings):
     # OpenSearch (search index)
     opensearch: OpenSearchSettings = Field(default_factory=OpenSearchSettings)
 
-    # Ollama configuration
+    # Ollama (serves both the LLM and the embedding model)
     ollama_host: str = "http://localhost:11434"
-    # hint: ollama_models can be either a string OR a list of strings.
-    ollama_models: str | list[str] = Field(default=["llama3.2:3b"])
-    ollama_default_model: str = "llama3.2:3b"  # Stage 5 Step 1: the 1B model refused and hedged; 3B answers in ~2-3 s on the GPU
-    ollama_timeout: int = 300  # 5 minutes for large model operations
 
     # arXiv API
     arxiv: ArxivSettings = Field(default_factory=ArxivSettings)
@@ -118,13 +125,8 @@ class Settings(DefaultSettings):
     # Embeddings (served by the same Ollama as the LLM)
     embedding: EmbeddingSettings = Field(default_factory=EmbeddingSettings)
 
-    @field_validator("ollama_models", mode="before")
-    @classmethod
-    def parse_ollama_models(cls, v):
-        """Parse comma-separated string into list of models."""
-        if isinstance(v, str):
-            return [model.strip() for model in v.split(",") if model.strip()]
-        return v
+    # Answer generation (the LLM)
+    generation: GenerationSettings = Field(default_factory=GenerationSettings)
 
 
 @lru_cache

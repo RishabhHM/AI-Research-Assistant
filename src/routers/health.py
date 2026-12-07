@@ -39,10 +39,10 @@ async def _check_ollama(ollama: OllamaClient) -> ServiceStatus:
         models = await ollama.list_models(timeout=5.0)
     except Exception as e:
         return ServiceStatus(status="unhealthy", message=f"Unreachable: {e}")
-    missing = [m for m in (ollama.default_model, ollama.embedding_model) if not _pulled(m, models)]
+    missing = [m for m in (ollama.generation_model, ollama.embedding_model) if not _pulled(m, models)]
     if missing:
         return ServiceStatus(status="unhealthy", message=f"Not pulled: {', '.join(missing)}")
-    return ServiceStatus(status="healthy", message=f"Models available: {ollama.default_model}, {ollama.embedding_model}")
+    return ServiceStatus(status="healthy", message=f"Models available: {ollama.generation_model}, {ollama.embedding_model}")
 
 
 def _check_opensearch(opensearch: OpenSearchClient) -> ServiceStatus:
