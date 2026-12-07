@@ -102,8 +102,8 @@ class Settings(DefaultSettings):
     # Ollama configuration
     ollama_host: str = "http://localhost:11434"
     # hint: ollama_models can be either a string OR a list of strings.
-    ollama_models: str | list[str] = Field(default=["gpt-oss:20b", "llama3.2:1b"])
-    ollama_default_model: str = "llama3.2:1b"
+    ollama_models: str | list[str] = Field(default=["llama3.2:3b"])
+    ollama_default_model: str = "llama3.2:3b"  # Stage 5 Step 1: the 1B model refused and hedged; 3B answers in ~2-3 s on the GPU
     ollama_timeout: int = 300  # 5 minutes for large model operations
 
     # arXiv API

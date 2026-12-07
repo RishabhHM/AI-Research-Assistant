@@ -17,19 +17,20 @@ Hundreds of new AI papers land on arXiv every week. Keyword search misses papers
 | **Apache Airflow 3** | Daily ingestion pipeline (DAG) |
 | **Docling** | PDF parsing into sections and tables (runs in Airflow only) |
 | **OpenSearch** + Dashboards | Keyword (BM25) search over papers, vector (k-NN) search over their chunks |
-| **Ollama** | Local LLM (`llama3.2:1b`) and embedding model (`nomic-embed-text`) |
+| **Ollama** | Local LLM (`llama3.2:3b`) and embedding model (`nomic-embed-text`); runs natively on the host for GPU access (a container is available via `--profile ollama`) |
 | **Docker Compose** | Runs all services locally |
 | **uv, ruff, mypy, pytest, pre-commit** | Tooling |
 
 ## Quick Start
 
-Requires Docker and [uv](https://docs.astral.sh/uv/).
+Requires Docker, [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com) installed natively (`brew install ollama`): Docker on a Mac can't use the GPU, and the LLM is ~50× faster outside it.
 
 ```bash
 cp .env.example .env                                   # fill in credentials
+brew services start ollama                             # native Ollama on localhost:11434 (containers reach it via host.docker.internal)
+ollama pull llama3.2:3b                                # one-time model downloads
+ollama pull nomic-embed-text
 make build                                             # build and start all services
-docker compose exec ollama ollama pull llama3.2:1b    # one-time model download
-docker compose exec ollama ollama pull nomic-embed-text # one-time embedding model download
 uv run python -m scripts.seed_paper                    # add a sample paper
 curl localhost:8000/api/v1/health                      # → "status": "ok"
 

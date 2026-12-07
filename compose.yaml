@@ -11,8 +11,12 @@ services:
     environment:
       # Inside Docker, "localhost" is the container itself, so reach Postgres by its service name
       - POSTGRES_DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      - OLLAMA_HOST=http://ollama:11434
+      # Ollama runs natively on the host (macOS: Docker can't use the GPU, so it is ~50x faster there).
+      # To use the ollama container instead (Linux/NVIDIA): OLLAMA_CONTAINER_HOST=http://ollama:11434 and --profile ollama.
+      - OLLAMA_HOST=${OLLAMA_CONTAINER_HOST:-http://host.docker.internal:11434}
       - OPENSEARCH__HOST=http://opensearch:9200
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # built into Docker Desktop; needed on Linux
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,6 +96,8 @@ services:
       - rag-network
   
   ollama:
+    # Optional: only with `--profile ollama` (e.g. Linux with an NVIDIA GPU). On a Mac, run Ollama natively instead.
+    profiles: ["ollama"]
     image: ollama/ollama:0.11.2
     ports:
       - "127.0.0.1:11434:11434"
@@ -123,7 +129,7 @@ services:
       # Your app's settings, pointed at service names, as for the api service
       - POSTGRES_DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - OPENSEARCH__HOST=http://opensearch:9200
-      - OLLAMA_HOST=http://ollama:11434
+      - OLLAMA_HOST=${OLLAMA_CONTAINER_HOST:-http://host.docker.internal:11434}   # as for the api service
       - PDF__CACHE_DIR=/opt/airflow/data/pdfs
       - HF_HUB_OFFLINE=1   # fail loudly if Docling ever tries to download a model at runtime
       - PDF__ARTIFACTS_PATH=/home/airflow/.cache/docling/models
@@ -132,6 +138,8 @@ services:
       - ./src:/opt/airflow/src
       - airflow_logs:/opt/airflow/logs
       - pdf_cache:/opt/airflow/data/pdfs
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
