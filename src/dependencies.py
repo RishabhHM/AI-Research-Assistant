@@ -5,6 +5,7 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 from src.config import Settings, get_settings
 from src.db.database import Database
+from src.services.answering import AskService
 from src.services.embeddings import EmbeddingClient
 from src.services.ollama.client import OllamaClient
 from src.services.opensearch.client import OpenSearchClient
@@ -45,3 +46,10 @@ def get_search_service(opensearch: OpenSearchDep, embedder: EmbedderDep) -> Sear
 
 
 SearchServiceDep = Annotated[SearchService, Depends(get_search_service)]
+
+
+def get_ask_service(search: SearchServiceDep, ollama: OllamaDep, settings: SettingsDep) -> AskService:
+    return AskService(search, ollama, settings)
+
+
+AskServiceDep = Annotated[AskService, Depends(get_ask_service)]

@@ -4,6 +4,7 @@ from src.schemas.search import MAX_FUSION_WINDOW, ChunkHit, MatchedChunk, Search
 from src.services.embeddings import EmbeddingClient
 from src.services.fusion import RRF_K, reciprocal_rank_fusion
 from src.services.opensearch.client import OpenSearchClient
+from src.services.prompt import Passage
 
 SNIPPET_CHARS = 300
 
@@ -15,8 +16,23 @@ class SearchService:
         self._rrf_k = rrf_k  # the relevance check compares values; the app uses the default
 
     def search(self, query: SearchQuery) -> SearchResults:
+        return self._search(query)[0]
+
+    def passages(self, query: SearchQuery) -> tuple[list[Passage], list[SearchHit]]:
+        """Full-text passages for the top papers (best chunk, or the abstract if none matched), with their hits."""
+        results, chunks = self._search(query)
+        passages = [
+            Passage(hit.arxiv_id, hit.title, chunks[hit.arxiv_id].section, chunks[hit.arxiv_id].text)
+            if hit.arxiv_id in chunks
+            else Passage(hit.arxiv_id, hit.title, "Abstract", hit.abstract)  # found by keywords only
+            for hit in results.hits
+        ]
+        return passages, results.hits
+
+    def _search(self, query: SearchQuery) -> tuple[SearchResults, dict[str, ChunkHit]]:
+        """The results, plus each vector-matched paper's full best chunk (results only carry a snippet)."""
         if query.mode == "bm25":
-            return self._opensearch.search(query)  # never touches Ollama: keeps working when it is down
+            return self._opensearch.search(query), {}  # never touches Ollama: keeps working when it is down
 
         # A fixed window, not offset + size: every page is then cut from the same ranking (no repeats or gaps).
         vector_hits = self._opensearch.vector_search(self._embedder.embed_query(query.q), query, papers=MAX_FUSION_WINDOW)
@@ -41,7 +57,7 @@ class SearchService:
                     continue  # in the chunk index but not the papers index: the two are briefly out of step
                 hit = SearchHit(**papers[arxiv_id], score=score)
             hits.append(hit.model_copy(update={"score": score, "matched_chunk": _matched(chunks.get(arxiv_id))}))
-        return SearchResults(total=len(ranked), hits=hits, mode=query.mode)
+        return SearchResults(total=len(ranked), hits=hits, mode=query.mode), chunks
 
 
 def _matched(chunk: ChunkHit | None) -> MatchedChunk | None:

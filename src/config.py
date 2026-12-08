@@ -82,6 +82,13 @@ class GenerationSettings(BaseModel):
     keep_alive: str = "30m"  # how long Ollama keeps the model loaded: a cold load costs ~3.5 s, warm ~0.07 s
 
 
+class AskSettings(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    passages: int = Field(default=5, ge=1, le=10, description="Papers retrieved per question, one passage each")
+    prompt_margin_tokens: int = Field(default=200, ge=0, description="Kept free below num_ctx - num_predict")
+
+
 class OpenSearchSettings(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -130,6 +137,9 @@ class Settings(DefaultSettings):
 
     # Answer generation (the LLM)
     generation: GenerationSettings = Field(default_factory=GenerationSettings)
+
+    # Question answering (/ask)
+    ask: AskSettings = Field(default_factory=AskSettings)
 
 
 @lru_cache
