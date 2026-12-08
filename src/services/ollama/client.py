@@ -56,21 +56,21 @@ class OllamaClient:
         response.raise_for_status()
         return [model["name"] for model in response.json().get("models", [])]
 
-    async def generate(self, prompt: str) -> Generation:
-        """The whole answer at once."""
+    async def generate(self, prompt: str, system: str = "") -> Generation:
+        """The whole answer at once. `system` holds the instructions (sent as the model's system prompt)."""
         try:
-            response = await self._client.post("/api/generate", json=self._body(prompt, stream=False))
+            response = await self._client.post("/api/generate", json=self._body(prompt, system, stream=False))
             response.raise_for_status()
         except httpx.HTTPError as e:
             raise self._error(e) from e
         data = response.json()
         return self._result(data["response"], data)
 
-    async def generate_stream(self, prompt: str) -> AsyncIterator[str | Generation]:
+    async def generate_stream(self, prompt: str, system: str = "") -> AsyncIterator[str | Generation]:
         """Text pieces as they are written, then the final Generation. Closing the iterator stops Ollama."""
         pieces: list[str] = []
         try:
-            async with self._client.stream("POST", "/api/generate", json=self._body(prompt, stream=True)) as response:
+            async with self._client.stream("POST", "/api/generate", json=self._body(prompt, system, stream=True)) as response:
                 if response.is_error:
                     await response.aread()  # while streaming, the error body hasn't been read yet
                     response.raise_for_status()
@@ -86,9 +86,9 @@ class OllamaClient:
         except httpx.HTTPError as e:
             raise self._error(e) from e
 
-    def _body(self, prompt: str, stream: bool) -> dict[str, Any]:
+    def _body(self, prompt: str, system: str, stream: bool) -> dict[str, Any]:
         g = self._generation
-        return {
+        body: dict[str, Any] = {
             "model": g.model,
             "prompt": prompt,
             "stream": stream,
@@ -96,6 +96,9 @@ class OllamaClient:
             # num_ctx always sent: without it Ollama uses 2,048 and silently drops the start of a longer prompt
             "options": {"num_ctx": g.num_ctx, "num_predict": g.num_predict, "temperature": g.temperature},
         }
+        if system:
+            body["system"] = system  # rules in the system prompt were followed better than inline (Stage 5 Step 3)
+        return body
 
     def _result(self, text: str, data: dict[str, Any]) -> Generation:
         prompt_tokens = data.get("prompt_eval_count", 0)

@@ -33,6 +33,20 @@ async def test_generate_sends_the_settings_and_parses_the_answer():
     body = requests[0]
     assert (body["model"], body["prompt"], body["stream"], body["keep_alive"]) == ("llama3.2:3b", "the prompt", False, "30m")
     assert body["options"] == {"num_ctx": 8192, "num_predict": 300, "temperature": 0.1}  # num_ctx always sent
+    assert "system" not in body  # only sent when given
+
+
+@pytest.mark.anyio
+async def test_instructions_are_sent_as_the_system_prompt():
+    requests: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(json.loads(request.content))
+        return httpx.Response(200, json={"response": "ok", **FINAL})
+
+    await ollama(handler).generate("passages and question", system="the rules")
+
+    assert (requests[0]["system"], requests[0]["prompt"]) == ("the rules", "passages and question")
 
 
 @pytest.mark.anyio
