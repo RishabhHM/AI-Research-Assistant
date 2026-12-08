@@ -48,7 +48,7 @@ class EmbeddingClient:
             # truncate=False: text longer than the model's context is an error, not silently cut off.
             response = self._client.post(
                 "/api/embed",
-                json={"model": self._settings.model, "input": inputs, "truncate": False},
+                json={"model": self._settings.model, "input": inputs, "truncate": False, "keep_alive": self._settings.keep_alive},
                 timeout=timeout or self._settings.timeout_seconds,
             )
             response.raise_for_status()

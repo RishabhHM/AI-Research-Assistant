@@ -65,7 +65,10 @@ class EmbeddingSettings(BaseModel):
     query_prefix: str = "search_query: "
     batch_size: int = Field(default=32, ge=1, le=256, description="Texts per request to Ollama")
     timeout_seconds: float = Field(default=120.0, gt=0)
-    query_timeout_seconds: float = Field(default=10.0, gt=0, description="Per search query: an API request must not hang")
+    # Must exceed the slowest cold load (9.7 s, the first after Ollama starts): Ollama abandons a load when the client
+    # gives up, so a shorter timeout would fail on every attempt.
+    query_timeout_seconds: float = Field(default=30.0, gt=0, description="Per search query: an API request must not hang")
+    keep_alive: str = "24h"  # the model is small (335 MB); without this Ollama unloads it after 5 idle minutes
 
 
 class GenerationSettings(BaseModel):

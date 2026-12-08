@@ -27,6 +27,7 @@ def test_documents_are_batched_and_prefixed():
     assert len(vectors) == 3
     assert [r["input"] for r in requests] == [["search_document: a", "search_document: b"], ["search_document: c"]]
     assert all(r["model"] == "nomic-embed-text" and r["truncate"] is False for r in requests)
+    assert all(r["keep_alive"] == "24h" for r in requests)  # otherwise Ollama unloads the model after 5 idle minutes
 
 
 def test_query_uses_the_query_prefix():
@@ -60,4 +61,4 @@ def test_queries_use_the_short_timeout_and_documents_the_long_one():
         client.embed_query("agents")
         client.embed_documents(["a"])
 
-    assert timeouts == [SETTINGS.query_timeout_seconds, SETTINGS.timeout_seconds]  # 10 s, then 120 s
+    assert timeouts == [SETTINGS.query_timeout_seconds, SETTINGS.timeout_seconds]  # 30 s, then 120 s
