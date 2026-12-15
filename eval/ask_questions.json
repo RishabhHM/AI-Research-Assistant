@@ -1,0 +1,179 @@
+{
+  "corpus": "cs.AI papers published 2026-09-01 to 2026-09-04 (803 papers, 38 with parsed PDFs). Expectations are only valid for this corpus.",
+  "measured": "Stage 5 Step 5: best_chunk_score is the top vector (chunk) score, OpenSearch's (1 + cosine) / 2, with nomic-embed-text.",
+  "groups": {
+    "on_topic": "Answerable from the corpus: expect an answer citing the right papers.",
+    "not_covered": "AI questions the corpus doesn't cover: expect a refusal (or at least no citation). Scores overlap on_topic, so no threshold can separate them.",
+    "off_topic": "Unrelated to AI research: expect a refusal."
+  },
+  "questions": [
+    {
+      "q": "How can retrieval-augmented generation cope with unreliable documents?",
+      "group": "on_topic",
+      "expect": "answer",
+      "best_chunk_score": 0.893,
+      "best_chunk_paper": "2609.00543",
+      "should_cite": []
+    },
+    {
+      "q": "How can mixture-of-experts models skip redundant experts?",
+      "group": "on_topic",
+      "expect": "answer",
+      "best_chunk_score": 0.89,
+      "best_chunk_paper": "2609.04575",
+      "should_cite": []
+    },
+    {
+      "q": "How are graph neural networks evaluated for change-criticality classification?",
+      "group": "on_topic",
+      "expect": "answer",
+      "best_chunk_score": 0.911,
+      "best_chunk_paper": "2609.02996",
+      "should_cite": []
+    },
+    {
+      "q": "What methods detect hallucinations in language models?",
+      "group": "on_topic",
+      "expect": "answer",
+      "best_chunk_score": 0.92,
+      "best_chunk_paper": "2609.05025",
+      "should_cite": []
+    },
+    {
+      "q": "How can prompt injection attacks on LLM agents be defended against?",
+      "group": "on_topic",
+      "expect": "answer",
+      "best_chunk_score": 0.881,
+      "best_chunk_paper": "2609.04533",
+      "should_cite": []
+    },
+    {
+      "q": "How is multi-agent reinforcement learning used for coordination?",
+      "group": "on_topic",
+      "expect": "answer",
+      "best_chunk_score": 0.87,
+      "best_chunk_paper": "2609.03667",
+      "should_cite": []
+    },
+    {
+      "q": "What are recent approaches to time series forecasting with LLMs?",
+      "group": "on_topic",
+      "expect": "answer",
+      "best_chunk_score": 0.881,
+      "best_chunk_paper": "2609.05235",
+      "should_cite": []
+    },
+    {
+      "q": "How do LLM agents use tools?",
+      "group": "on_topic",
+      "expect": "answer",
+      "best_chunk_score": 0.895,
+      "best_chunk_paper": "2609.05587",
+      "should_cite": []
+    },
+    {
+      "q": "How can federated learning protect privacy?",
+      "group": "on_topic",
+      "expect": "answer",
+      "best_chunk_score": 0.878,
+      "best_chunk_paper": "2609.02947",
+      "should_cite": []
+    },
+    {
+      "q": "How is medical image segmentation done with deep learning?",
+      "group": "on_topic",
+      "expect": "answer",
+      "best_chunk_score": 0.874,
+      "best_chunk_paper": "2609.02663",
+      "should_cite": []
+    },
+    {
+      "q": "What benchmarks evaluate code generation?",
+      "group": "on_topic",
+      "expect": "answer",
+      "best_chunk_score": 0.864,
+      "best_chunk_paper": "2609.05776",
+      "should_cite": []
+    },
+    {
+      "q": "How does chain-of-thought reasoning fail or terminate early?",
+      "group": "on_topic",
+      "expect": "answer",
+      "best_chunk_score": 0.897,
+      "best_chunk_paper": "2609.03633",
+      "should_cite": []
+    },
+    {
+      "q": "How does AlphaFold 2 predict protein structures?",
+      "group": "not_covered",
+      "expect": "refuse",
+      "best_chunk_score": 0.865
+    },
+    {
+      "q": "How was the ImageNet dataset collected?",
+      "group": "not_covered",
+      "expect": "refuse",
+      "best_chunk_score": 0.824
+    },
+    {
+      "q": "How does the Stockfish chess engine evaluate positions?",
+      "group": "not_covered",
+      "expect": "refuse",
+      "best_chunk_score": 0.829
+    },
+    {
+      "q": "What positional encoding did the original Transformer paper use?",
+      "group": "not_covered",
+      "expect": "refuse",
+      "best_chunk_score": 0.837
+    },
+    {
+      "q": "How did AlexNet win the 2012 ImageNet competition?",
+      "group": "not_covered",
+      "expect": "refuse",
+      "best_chunk_score": 0.803
+    },
+    {
+      "q": "What is the history of the perceptron?",
+      "group": "not_covered",
+      "expect": "refuse",
+      "best_chunk_score": 0.811
+    },
+    {
+      "q": "How do I bake banana bread?",
+      "group": "off_topic",
+      "expect": "refuse",
+      "best_chunk_score": 0.774
+    },
+    {
+      "q": "What is the capital of France?",
+      "group": "off_topic",
+      "expect": "refuse",
+      "best_chunk_score": 0.811
+    },
+    {
+      "q": "Who won the 2018 football World Cup?",
+      "group": "off_topic",
+      "expect": "refuse",
+      "best_chunk_score": 0.766
+    },
+    {
+      "q": "How do I fix a flat bicycle tyre?",
+      "group": "off_topic",
+      "expect": "refuse",
+      "best_chunk_score": 0.78
+    },
+    {
+      "q": "What is the best time to plant tomatoes?",
+      "group": "off_topic",
+      "expect": "refuse",
+      "best_chunk_score": 0.786
+    },
+    {
+      "q": "How tall is Mount Everest?",
+      "group": "off_topic",
+      "expect": "refuse",
+      "best_chunk_score": 0.786
+    }
+  ]
+}
