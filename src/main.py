@@ -1,7 +1,9 @@
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from src.config import get_settings
 from src.db.database import Database
 from src.models import create_tables
@@ -53,3 +55,11 @@ app.include_router(health.router, prefix="/api/v1")
 app.include_router(papers.router, prefix="/api/v1")
 app.include_router(search.router, prefix="/api/v1")
 app.include_router(ask.router, prefix="/api/v1")
+
+STATIC = Path(__file__).parent / "static"
+
+
+@app.get("/", include_in_schema=False)
+def ui() -> FileResponse:
+    """The minimal question-answering page (it calls /api/v1/ask/stream)."""
+    return FileResponse(STATIC / "index.html")
