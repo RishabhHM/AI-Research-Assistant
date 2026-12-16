@@ -12,7 +12,7 @@ Hundreds of new AI papers land on arXiv every week. Keyword search misses papers
 
 | Component | Role |
 |---|---|
-| **FastAPI** | API server (`/health`, `/papers`, `/papers/stats`, `/search`, `/ask`) |
+| **FastAPI** | API server (`/health`, `/papers`, `/papers/stats`, `/search`, `/ask`, `/ask/stream`) and a minimal question-answering page at `/` |
 | **PostgreSQL** | Papers and their parsed content; separate database for Airflow |
 | **Apache Airflow 3** | Daily ingestion pipeline (DAG) |
 | **Docling** | PDF parsing into sections and tables (runs in Airflow only) |
@@ -40,12 +40,16 @@ curl localhost:8000/api/v1/papers/stats                                   # pape
 curl 'localhost:8000/api/v1/search?q=retrieval+augmented+generation'     # hybrid search (keywords + meaning)
 curl 'localhost:8000/api/v1/search?q=GNN&mode=bm25'                      # keyword only; also mode=vector
 uv run python -m scripts.reindex                                          # rebuild the paper and chunk indices (no downtime)
+curl -X POST localhost:8000/api/v1/ask -H 'Content-Type: application/json' \
+     -d '{"question": "How can mixture-of-experts models skip redundant experts?"}'   # an answer with cited papers
+open http://localhost:8000                                                # or ask in the browser (streams the answer)
 ```
 
 The first `make build` takes a while: the Airflow image includes PyTorch and Docling's models (~7.5 GB). The API image stays small (~400 MB) because Docling isn't installed there.
 
 | URL | Service |
 |---|---|
+| `localhost:8000` | Question-answering page |
 | `localhost:8000/docs` | API docs |
 | `localhost:8080` | Airflow (password: `make airflow-password`) |
 | `localhost:5601` | OpenSearch Dashboards |
@@ -60,9 +64,10 @@ Other commands: `make dev` (local API with reload), `make test`, `make lint`, `m
 | **2** | Data pipeline: daily arXiv ingestion and PDF parsing | ✅ Done |
 | **3** | Keyword search: OpenSearch indexing and BM25 retrieval | ✅ Done |
 | **4** | Chunking and hybrid search (keyword + vectors) | ✅ Done |
-| **5** | Question answering: `/ask` with retrieved chunks and a local LLM | ⏳ Next |
+| **5** | Question answering: `/ask` with retrieved chunks and a local LLM, streaming, a minimal UI | ✅ Done |
+| **6** | Observability | ⏳ Next |
 
-Commit dates for Stages 2–4 follow a planned weekly schedule, so the history reads as each stage was built step by step.
+Commit dates for Stages 2–5 follow a planned weekly schedule, so the history reads as each stage was built step by step.
 
 ### Stage 1: Infrastructure
 
@@ -176,13 +181,43 @@ The daily DAG copies new and changed papers into OpenSearch, and `GET /api/v1/se
 - A paper the model rejects is retried on every run, with no attempt limit.
 - Timings were measured on a shared laptop CPU (no GPU in Docker on a Mac).
 
+### Stage 5: Question Answering
+
+`POST /ask` answers a question from the papers: hybrid search finds passages, a local LLM answers only from them and cites them as `[1]`, `[2]`…, and only the cited papers come back as sources. `/ask/stream` sends the same answer as it is written, and a minimal page at `localhost:8000` uses it.
+
+1. **Measured the LLM before designing for it:** on CPU in Docker a 3B model took 50–100 s per answer (and the 1B model refused and hedged), so Ollama now runs **natively on the host** with GPU access, where `llama3.2:3b` answers in a few seconds (median 4.5 s, max 8 s in the quality check); containers reach it at `host.docker.internal`.
+2. **No silently cut prompts:** Ollama's default context is 2,048 tokens and it drops the start of a longer prompt without warning (a test prompt lost its beginning, and the answer came out wrong). `num_ctx` is always set, the prompt is built within a token budget, and a prompt Ollama read as cut becomes an error, not an answer.
+3. **Prompt and citations:** the rules sit in the model's system prompt (they were followed better there), passages are numbered with title and section, and a pure function reads citations back, drops numbers pointing at no passage, and keeps only cited papers as sources. An example in the instructions was removed after the model copied it into an unrelated answer.
+4. **Honest about gaps:** a fixed refusal sentence when the papers don't cover a question (no LLM call at all if nothing is retrieved), and an `uncited` flag when an answer has no valid citation. A similarity threshold for off-topic questions was measured and rejected: in the test, the model's refusal and the flag already covered every case.
+5. **Streaming:** server-sent events: the numbered passages first, then tokens, then exactly `/ask`'s response; a failure after the stream starts is an `error` event. A client that disconnects (or the page's Stop button) makes Ollama stop writing.
+6. **Failures:** model unavailable 503, timeout 504, model missing 502; if the embedding model is down, passages come from keyword search and the response says so.
+7. **Answer-quality check:** 24 questions (12 answerable, 12 the papers can't answer), answers judged sentence by sentence against the passages the model saw. Answerable answered 10/11, unanswerable without sources 12/13, **citation support 88%** (bar 90%, missed by one citation), coverage 88%, median 4.5 s. Five passages kept over three (three refused two answerable questions).
+
+### Key Learnings
+
+- **Measure the runtime first.** One benchmark on day one turned "which model?" into "where does it run?": the GPU was the difference between 100 s and 3 s.
+- **Defaults can lose data silently.** A 131k-context model ran with a 2,048-token window, and nothing reported the cut; only `prompt_eval_count` revealed it.
+- **A timeout shorter than a cold start can make it never finish.** Ollama abandons a model load when the client gives up, so a 10 s query timeout turned a 10 s first load into a failure on every attempt.
+- **Small models imitate examples, not just formats.** A citation example in the prompt reappeared in an unrelated answer.
+- **Make "I don't know" a first-class answer.** A fixed refusal sentence, no sources on refusals and an uncited flag are what make wrong answers visible rather than confident.
+- **The status code is gone once a stream starts.** Errors before it are HTTP errors; errors after it must be events, and the client must not treat partial text as final.
+- **Untrusted text stays text.** The page builds everything with `textContent`; a test fails if it ever uses `innerHTML`.
+
+### Known Gaps
+
+- Citation support is 88%: the model sometimes bends a passage to fit the question, merges two passages under one number, or cites an unrelated passage for outside knowledge. A larger model, measured with `scripts/eval_ask.py`, is the next thing to try; a second "does passage [n] say this?" check is the fallback.
+- Answers sometimes open by repeating a passage's header, and some sentences are left uncited.
+- The answer-quality check is 24 questions, one run each, judged by an AI model; only 38 papers have parsed PDFs.
+- After 30 idle minutes the model is unloaded, so the next answer takes a few seconds longer (configurable with `GENERATION__KEEP_ALIVE`).
+- Single question and answer only: no follow-up questions.
+
 ## Project Structure
 
 ```
-src/            API and pipeline code: config, db, models, schemas, repositories, services, routers
+src/            API and pipeline code: config, db, models, schemas, repositories, services, routers; static/ holds the page
 airflow/        Airflow image and the arxiv_ingestion DAG
-scripts/        Developer utilities (seeding, ingesting a date range, rebuilding the index, the relevance check)
-eval/           Judged queries for the search relevance check
+scripts/        Developer utilities (seeding, ingesting a date range, rebuilding the indices, the search and answer-quality checks)
+eval/           Judged queries and questions for the search and answer-quality checks, with saved answer runs
 tests/          pytest tests
 compose.yaml    All services
 ```
