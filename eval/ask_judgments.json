@@ -1,0 +1,389 @@
+{
+  "judged_by": "Claude (AI), Stage 5 Step 8: the 21 non-refused answers of both variants shuffled together, variant hidden. Each sentence: factual (states a claim) or not; each cited sentence: is it supported by the passage it cites (full text in eval/ask_runs). Not human judgements.",
+  "answers": {
+    "passages3|How can federated learning protect privacy?": {
+      "sentences": [
+        {
+          "text": "Federated learning can protect privacy by allowing multiple entities to collaborate on a task without sharing sensitive data, as proposed in [1].",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "This is achieved through the use of epsilon-local differential privacy, which adds Laplace noise locally to each entity's prediction output before aggregation, shielding the published diagnostic results from external inference [1].",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "Additionally, the honest-but-curious trust paradigm assumes that API providers will not abuse submitted queries, and the differential privacy mechanism ensures that the published results are protected [1].",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages5|What are recent approaches to time series forecasting with LLMs?": {
+      "sentences": [
+        {
+          "text": "Recent approaches to time series forecasting with LLMs include PRICE [1], which adapts LLMs to short-term Bitcoin price forecasting using a structured approach, and LEAP [4], which reorganizes how collected evidence is used in the prediction stage to improve probabilistic forecasting.",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "Additionally, RATL [2] proposes a plug-in residual-retrieval and feedback-correction method for robust multivariate time-series forecasting, and SMart [3] proposes a multi-source multi-phase time series representation transfer framework for time series representation learning.",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages3|What methods detect hallucinations in language models?": {
+      "sentences": [
+        {
+          "text": "The methods that detect hallucinations in language models include:",
+          "factual": false,
+          "supported": null
+        },
+        {
+          "text": "1.",
+          "factual": false,
+          "supported": null
+        },
+        {
+          "text": "Direct prediction,",
+          "factual": true,
+          "supported": null
+        },
+        {
+          "text": "2.",
+          "factual": false,
+          "supported": null
+        },
+        {
+          "text": "Hallucination detection pipelines grounded in an SQL database,",
+          "factual": true,
+          "supported": null
+        },
+        {
+          "text": "3.",
+          "factual": false,
+          "supported": null
+        },
+        {
+          "text": "Domain-specific fine-tuning,",
+          "factual": true,
+          "supported": null
+        },
+        {
+          "text": "4.",
+          "factual": false,
+          "supported": null
+        },
+        {
+          "text": "Neurosymbolic approaches that leverage low-level symbolic competences,",
+          "factual": true,
+          "supported": null
+        },
+        {
+          "text": "5.",
+          "factual": false,
+          "supported": null
+        },
+        {
+          "text": "Template injection,",
+          "factual": true,
+          "supported": null
+        },
+        {
+          "text": "6.",
+          "factual": false,
+          "supported": null
+        },
+        {
+          "text": "Grounding-aware generation or abstention.",
+          "factual": true,
+          "supported": null
+        }
+      ]
+    },
+    "passages5|How is multi-agent reinforcement learning used for coordination?": {
+      "sentences": [
+        {
+          "text": "Multi-agent reinforcement learning is used for coordination through the synthesis of a task-conditioned temporal workflow graph that jointly specifies agent connectivity and edge-level communication semantics [3].",
+          "factual": true,
+          "supported": false
+        },
+        {
+          "text": "This approach separates graph compilation from graph execution, making multi-agent coordination explicit, inspectable, and task-conditioned without requiring reinforcement learning or gradient-based topology optimization [3].",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages5|How does chain-of-thought reasoning fail or terminate early?": {
+      "sentences": [
+        {
+          "text": "Chain-of-thought reasoning can fail or terminate early due to spurious CoT termination [1], where the model continues reasoning-like generation into the answering phase before regenerating an end-of-think token [1].",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "This can happen when the injected end-of-think token does not induce a clean answering phase, and the span preceding the regenerated token exhibits continued reasoning behavior [1].",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages3|How are graph neural networks evaluated for change-criticality classification?": {
+      "sentences": [
+        {
+          "text": "Graph neural networks are evaluated for change-criticality classification by training and evaluating several GNN architectures and model configurations on ENC changes reviewed by maritime experts [1].",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages3|How can prompt injection attacks on LLM agents be defended against?": {
+      "sentences": [
+        {
+          "text": "[3] proposes AlcaTRAz, a prompt-level defense based on rule trees that operates exclusively on the input text and requires no modification or retraining of the target model.",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "The method automatically learns a transferable transformation rule that inserts controlled character-level perturbations at selected positions, thereby disrupting structural regularities exploited by jailbreak attacks while largely preserving the model's utility on benign queries.",
+          "factual": true,
+          "supported": null
+        },
+        {
+          "text": "[3] achieves the best composite security and functionality score in 73.4 % of model-attack combinations.",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages3|How do LLM agents use tools?": {
+      "sentences": [
+        {
+          "text": "LLM agents use tools to access information and perform computations beyond their parametric knowledge [3].",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages5|How do LLM agents use tools?": {
+      "sentences": [
+        {
+          "text": "LLM agents use tools to access information and perform computations beyond their parametric knowledge [3].",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "They often adopt corrupted tool returns at high rates, with mean adoption exceeding one third for every tool and reaching 68.0% for web search [3].",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages3|How can mixture-of-experts models skip redundant experts?": {
+      "sentences": [
+        {
+          "text": "Mixture-of-Experts (MoE) models can skip redundant experts using various methods.",
+          "factual": false,
+          "supported": null
+        },
+        {
+          "text": "[2] proposes ACE, a training-free, calibration-free, and checkpoint-preserving framework for token-adaptive expert skipping in MoE-based LLMs, which combines two complementary components: Global Spectral Proxy (GSP) and Router-Conditioned Refinement (RCR).",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "[3] discusses expert pruning, which reduces memory and serving cost by removing low-importance experts identified by the router, but notes that this assumption breaks down under over-dispersed routing.",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages3|What are recent approaches to time series forecasting with LLMs?": {
+      "sentences": [
+        {
+          "text": "Recent approaches to time series forecasting with LLMs include PRICE [1], which adapts LLMs using fine-tuning, numerical representation, prompting, inference, and decoding, and RATL [2], which uses retrieval-augmented generation with residual retrieval and feedback-correction.",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "Additionally, SMart [3] proposes a multi-source multi-phase time series representation transfer framework, which uses a multi-phase recurrence plots recovery task and a source dataset selector to improve time series representation learning.",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages5|What positional encoding did the original Transformer paper use?": {
+      "sentences": [
+        {
+          "text": "The original Transformer paper used sinusoidal positional encoding [1].",
+          "factual": true,
+          "supported": false
+        }
+      ]
+    },
+    "passages5|How can mixture-of-experts models skip redundant experts?": {
+      "sentences": [
+        {
+          "text": "[2] ACE: Adaptive Calibration-Free Expert Skipping for MoE-based LLMs (Abstract) introduces ACE, a training-free, calibration-free, and checkpoint-preserving framework for token-adaptive expert skipping in MoE-based LLMs.",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "ACE contains two complementary components: 1) Global Spectral Proxy (GSP), which estimates global transformation capacity from the coupled gate, up, and down projections together with RMSNorm scaling; and 2) Router-Conditioned Refinement (RCR), which constructs expert-specific direction prototypes from centered router weights and evaluates expert responses along routing-preferred directions.",
+          "factual": true,
+          "supported": null
+        }
+      ]
+    },
+    "passages3|How can retrieval-augmented generation cope with unreliable documents?": {
+      "sentences": [
+        {
+          "text": "Retrieval-augmented generation (RAG) systems can cope with unreliable documents by leveraging document relations to improve the answer reliability of RAG [1].",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "Specifically, TrustPropRAG, a proposed framework, structures document relations as a graph and estimates document reliability through multi-hop propagation across the graph, anchoring this propagation with a limited set of human feedback on document reliability [1].",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "This approach extends the reliability signals across the whole corpus, improving the selection of reliable documents and support trust-aware answer generation [1].",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages5|How are graph neural networks evaluated for change-criticality classification?": {
+      "sentences": [
+        {
+          "text": "Graph neural networks are evaluated for change-criticality classification by training and evaluating several GNN architectures and model configurations on ENC changes reviewed by maritime experts [1].",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages3|How is multi-agent reinforcement learning used for coordination?": {
+      "sentences": [
+        {
+          "text": "Multi-agent reinforcement learning is used for coordination by optimizing a static topology, but the paper [3] introduces a training-free framework called ReActNet that compiles a query and a set of role-specialized agents into a sequence of directed communication graphs.",
+          "factual": true,
+          "supported": false
+        },
+        {
+          "text": "This approach separates graph compilation from graph execution, making multi-agent coordination explicit, inspectable, and task-conditioned without requiring reinforcement learning or gradient-based topology optimization [3].",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages5|How can federated learning protect privacy?": {
+      "sentences": [
+        {
+          "text": "[1][3] Federated learning offers a natural solution for privacy, as it allows multiple entities to collaborate without sharing sensitive data, and instead, only model updates are shared.",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "This approach shields the published diagnostic results from external inference, and the framework's differential privacy mechanism ensures strong privacy guarantees with minimal accuracy loss.",
+          "factual": true,
+          "supported": null
+        }
+      ]
+    },
+    "passages5|How is medical image segmentation done with deep learning?": {
+      "sentences": [
+        {
+          "text": "The process of medical image segmentation using deep learning typically involves the following steps: [1][2][3][4][5].",
+          "factual": false,
+          "supported": true
+        },
+        {
+          "text": "First, a pre-trained vision-language model (VLM) is used to fuse clinical text and medical images, and then the model is fine-tuned for segmentation tasks [1].",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "This process often relies on a combination of fusion strategies, including evidence decoupling and feature reconfiguration [2].",
+          "factual": true,
+          "supported": false
+        },
+        {
+          "text": "Some methods, like FreNet, use visual priors and feature reconfiguration to handle complex background interference and diverse lesion morphology [2].",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "Others, such as GazeRefine, use gaze as an inference-time prompt for zero-shot segmentation [3].",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "These methods can be further improved with generative frameworks, like InstEditSeg, which reformulates segmentation as an instruction-driven image editing problem [4].",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "Finally, semi-supervised methods, such as SAUF-Net, use uncertainty feedback to enhance structure-aware segmentation and provide feature-level reliability estimation [5].",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages5|How can retrieval-augmented generation cope with unreliable documents?": {
+      "sentences": [
+        {
+          "text": "Retrieval-augmented generation (RAG) systems can leverage document relations to improve the answer reliability of RAG.",
+          "factual": true,
+          "supported": null
+        },
+        {
+          "text": "To propagate reliability signals beyond directly compared document pairs, TrustPropRAG proposes a graph-based approach that estimates document reliability through multi-hop propagation across the graph, anchored with a limited set of human feedback on document reliability [1].",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages5|What methods detect hallucinations in language models?": {
+      "sentences": [
+        {
+          "text": "Methods for detecting hallucinations in language models include:",
+          "factual": false,
+          "supported": null
+        },
+        {
+          "text": "1] using an alternative, low-level, symbolic competence such as SQL for unsupervised hallucination detection [1],",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "2] inducing a peer-review-specific hallucination taxonomy and injecting hallucinations with automated filtering [3],",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "3] leveraging complementary signals such as semantic entropy and uncertainty derived from token log-probabilities [4],",
+          "factual": true,
+          "supported": true
+        },
+        {
+          "text": "4] using a compact hallucination-associated subspace estimated from non-speech calibration data for projection [5].",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    },
+    "passages3|How does chain-of-thought reasoning fail or terminate early?": {
+      "sentences": [
+        {
+          "text": "Chain-of-thought reasoning can fail or terminate early due to spurious CoT termination, where reasoning-like generation continues into the answering phase, and the span preceding the regenerated EoT scales with the reasoning tokens saved by early exit [1].",
+          "factual": true,
+          "supported": true
+        }
+      ]
+    }
+  }
+}

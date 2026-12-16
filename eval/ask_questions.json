@@ -13,7 +13,9 @@
       "expect": "answer",
       "best_chunk_score": 0.893,
       "best_chunk_paper": "2609.00543",
-      "should_cite": []
+      "should_cite": [
+        "2609.00543"
+      ]
     },
     {
       "q": "How can mixture-of-experts models skip redundant experts?",
@@ -21,7 +23,11 @@
       "expect": "answer",
       "best_chunk_score": 0.89,
       "best_chunk_paper": "2609.04575",
-      "should_cite": []
+      "should_cite": [
+        "2609.04575",
+        "2609.05228",
+        "2609.04453"
+      ]
     },
     {
       "q": "How are graph neural networks evaluated for change-criticality classification?",
@@ -29,7 +35,9 @@
       "expect": "answer",
       "best_chunk_score": 0.911,
       "best_chunk_paper": "2609.02996",
-      "should_cite": []
+      "should_cite": [
+        "2609.02996"
+      ]
     },
     {
       "q": "What methods detect hallucinations in language models?",
@@ -37,7 +45,12 @@
       "expect": "answer",
       "best_chunk_score": 0.92,
       "best_chunk_paper": "2609.05025",
-      "should_cite": []
+      "should_cite": [
+        "2609.05025",
+        "2609.04806",
+        "2609.03580",
+        "2609.02679"
+      ]
     },
     {
       "q": "How can prompt injection attacks on LLM agents be defended against?",
@@ -53,7 +66,9 @@
       "expect": "answer",
       "best_chunk_score": 0.87,
       "best_chunk_paper": "2609.03667",
-      "should_cite": []
+      "should_cite": [
+        "2609.03667"
+      ]
     },
     {
       "q": "What are recent approaches to time series forecasting with LLMs?",
@@ -61,7 +76,9 @@
       "expect": "answer",
       "best_chunk_score": 0.881,
       "best_chunk_paper": "2609.05235",
-      "should_cite": []
+      "should_cite": [
+        "2609.05235"
+      ]
     },
     {
       "q": "How do LLM agents use tools?",
@@ -69,7 +86,12 @@
       "expect": "answer",
       "best_chunk_score": 0.895,
       "best_chunk_paper": "2609.05587",
-      "should_cite": []
+      "should_cite": [
+        "2609.01736",
+        "2609.22218",
+        "2609.05587",
+        "2609.05736"
+      ]
     },
     {
       "q": "How can federated learning protect privacy?",
@@ -77,7 +99,12 @@
       "expect": "answer",
       "best_chunk_score": 0.878,
       "best_chunk_paper": "2609.02947",
-      "should_cite": []
+      "should_cite": [
+        "2609.02947",
+        "2609.03420",
+        "2609.02967",
+        "2609.05403"
+      ]
     },
     {
       "q": "How is medical image segmentation done with deep learning?",
@@ -85,7 +112,13 @@
       "expect": "answer",
       "best_chunk_score": 0.874,
       "best_chunk_paper": "2609.02663",
-      "should_cite": []
+      "should_cite": [
+        "2609.02663",
+        "2609.03535",
+        "2609.01310",
+        "2609.02004",
+        "2609.02247"
+      ]
     },
     {
       "q": "What benchmarks evaluate code generation?",
@@ -93,7 +126,9 @@
       "expect": "answer",
       "best_chunk_score": 0.864,
       "best_chunk_paper": "2609.05776",
-      "should_cite": []
+      "should_cite": [
+        "2609.01603"
+      ]
     },
     {
       "q": "How does chain-of-thought reasoning fail or terminate early?",
@@ -101,7 +136,9 @@
       "expect": "answer",
       "best_chunk_score": 0.897,
       "best_chunk_paper": "2609.03633",
-      "should_cite": []
+      "should_cite": [
+        "2609.03633"
+      ]
     },
     {
       "q": "How does AlphaFold 2 predict protein structures?",
@@ -175,5 +212,6 @@
       "expect": "refuse",
       "best_chunk_score": 0.786
     }
-  ]
+  ],
+  "should_cite_judged_by": "Claude (AI), Stage 5 Step 8: which of the 5 retrieved passages answer the question, judged from the passages before reading any answer. An empty list means retrieval found nothing that answers it, so a refusal is correct."
 }
